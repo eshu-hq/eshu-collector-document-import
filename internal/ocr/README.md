@@ -369,7 +369,7 @@ class counts, elapsed time, source bytes, image dimensions, OCR region counts,
 redaction counts, logs, spans, and status evidence before enablement.
 
 Benchmark command: `go test ./internal/ocr
-./internal/collector/preflight/picture -count=1` proves OCR fact construction is
+./internal/preflight/picture -count=1` proves OCR fact construction is
 bounded by image preflight limits, synthetic OCR regions, and section text
 bounds without adding discovery, queue, graph, or runtime work.
 
