@@ -449,6 +449,20 @@ func TestManifestValidationClosedKindsAndArtifacts(t *testing.T) {
 		t.Fatal("manifest declaring dev.example.custom succeeded, want denial")
 	}
 
+	// Ungoverned schema version for a governed kind must fail closed even with a matching grant.
+	wrongVer := validManifest()
+	wrongVer.Spec.EmittedFacts[0].SchemaVersions = []string{"2.0.0"}
+	wrongVerGrants := append(append([]ProducerGrant(nil), grants...), ProducerGrant{
+		ProducerID: testProducerID, Version: testVersion, Kind: "documentation_document",
+		SchemaVersions: []string{"2.0.0"}, Scope: testScope, ExpiresAt: now.Add(time.Hour),
+	})
+	if err := wrongVer.ValidateWithGrantsAt(wrongVerGrants, now); err == nil {
+		t.Fatal("manifest declaring documentation_document 2.0.0 succeeded, want denial")
+	}
+	if allowed, governed := EvaluateEmission(wrongVerGrants, testProducerID, testVersion, "documentation_document", "2.0.0", []string{testScope}, now); allowed || !governed {
+		t.Fatalf("EvaluateEmission(documentation_document 2.0.0) = (%v, %v), want (false, true)", allowed, governed)
+	}
+
 	// Disallowed payloadSchemaRef must fail.
 	badRef := validManifest()
 	badRef.Spec.EmittedFacts[0].PayloadSchemaRef = "repository"

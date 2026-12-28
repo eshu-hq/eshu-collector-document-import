@@ -135,7 +135,8 @@ func serveSDKStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, deps 
 		grantHome = strings.TrimSpace(getenv(componentHomeEnv))
 	}
 	grants := liveProducerGrants(grantHome)
-	if err := manifest.ValidateWithGrants(grants); err != nil {
+	now := time.Now().UTC()
+	if err := manifest.ValidateWithGrantsAt(grants, now); err != nil {
 		return denySDKStdio(stdout, validator, request.Claim, logger, fmt.Errorf("document-import activation denied: %w", err))
 	}
 	engine, err := newExtractor(cfg)
@@ -156,7 +157,6 @@ func serveSDKStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, deps 
 	if _, _, err := drainOnce(ctx, src, capture, logger); err != nil {
 		return err
 	}
-	now := time.Now().UTC()
 	emitted := make([]sdkcollector.Fact, 0, len(capture.envelopes))
 	for _, envelope := range capture.envelopes {
 		fact, err := docfacts.SDKFactFromEnvelope(envelope)

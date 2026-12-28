@@ -412,7 +412,5 @@ an injected engine in tests or future reviewed code.
 ## Related docs
 
 - `SECRET_RUNS.md` (the secret run rule, its limits, and its cost)
--
--
-- `go/internal/collector/preflight/picture/README.md`
-- `docs/public/reference/local-testing.md`
+- `internal/preflight/picture/README.md`
+- `internal/ocr/tesseract/README.md`

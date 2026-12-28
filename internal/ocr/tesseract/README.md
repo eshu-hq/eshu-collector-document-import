@@ -169,6 +169,5 @@ only — thresholds are separate reviewed edits.
 
 ## Related docs
 
-- `docs/internal/design/9728-ocr-engine-backend.md`
--
-- `go/internal/collector/document/ocr/README.md`
+- `internal/ocr/README.md`
+- `cmd/collector-document-import/README.md`

@@ -10,8 +10,6 @@
 # All four EXPECT_* build args are required; values come from
 # specs/satellite-pins/ocr.<arch>.json.
 
-ARG ESHU_ALPINE_IMAGE=alpine:3.21@sha256:48b0309ca019d89d40f670aa1bc06e426dc0931948452e8491e3d65087abc07d
-
 # caller: pure-Go (CGO_ENABLED=0) statically linked document-import caller.
 FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine@sha256:e48d0fb2a2d1aa6959b08cc4424ac6ec0f166af3812b6beec13b56dfc401c674 AS caller
 ARG TARGETARCH
@@ -31,7 +29,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
 # fail-closed drift guard scripts/verify-apk-floors.sh checks with
 # --dockerfile; the exact pins live in specs/satellite-pins/ocr.<arch>.json
 # and the RUN digest gate enforces them. This stage MUST stay last.
-FROM ${ESHU_ALPINE_IMAGE} AS runtime
+FROM alpine:3.21@sha256:48b0309ca019d89d40f670aa1bc06e426dc0931948452e8491e3d65087abc07d AS runtime
 ARG EXPECT_BINARY_SHA256
 ARG EXPECT_LIBS_SHA256
 ARG EXPECT_MODEL_SHA256

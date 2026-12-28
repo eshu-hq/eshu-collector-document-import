@@ -124,7 +124,7 @@ jobs:
   apk-floors:
     name: apk-floors
     needs: [changes]
-    if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || needs.changes.outputs.image == 'true' || needs.changes.outputs.workflow == 'true' || needs.changes.outputs.misc == 'true' }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'schedule' || needs.changes.outputs.image == 'true' || needs.changes.outputs.workflow == 'true' || needs.changes.outputs.misc == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

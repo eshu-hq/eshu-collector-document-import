@@ -84,16 +84,12 @@ See `doc.go` for the full godoc contract.
 
 ## Dependencies
 
-- `go/internal/collector/document/ocr` — extraction and redaction; envelopes
-  are committed unchanged.
-- `go/internal/collector/document/ocr/tesseract` — the only engine backend;
-  pinned binary, libraries, and model digest, verified at startup.
-- `go/internal/collector/preflight/picture` — metadata-only image preflight,
-  reached transitively through `ocr.Extract`.
-- `go/internal/collector` — `Source` and `Committer` boundaries.
-- `go/internal/scope` — `documentation` collector kind, `documentation_source`
-  scope kind, snapshot trigger.
-- `go/internal/storage/postgres` — the normal ingestion store committer.
+- `internal/ocr` — extraction and redaction; envelopes are projected to SDK facts unchanged.
+- `internal/ocr/tesseract` — the only engine backend; pinned binary, libraries, and model digest, verified at startup.
+- `internal/preflight/picture` — metadata-only image preflight, reached transitively through `ocr.Extract`.
+- `internal/docfacts` — typed documentation fact payloads, deterministic stable IDs (`eshu-sdk/factschema/identity`), and SDK fact projection.
+- `internal/componentgrant` — read-only fail-closed producer-grant and manifest validation against `$ESHU_COMPONENT_HOME/registry.json`.
+- `eshu-sdk/collector`, `eshu-sdk/factschema`, `eshu-sdk/runtimecontract/{buildinfo,scope,telemetrycontract}` — wire protocol, schema encoders, scope, and build metadata contracts.
 
 ## Configuration
 

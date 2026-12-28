@@ -219,8 +219,10 @@ jobs:
           tag_args=()
           if [[ "${REF_TYPE}" == "tag" ]]; then
             tag_args+=(-t "${repo}:${TAG_NAME}")
-          else
+          elif [[ "${REF_TYPE}" == "branch" && "${TAG_NAME}" == "main" ]]; then
             tag_args+=(-t "${repo}:main" -t "${repo}:latest" -t "${repo}:sha-${COMMIT_SHA}")
+          else
+            tag_args+=(-t "${repo}:sha-${COMMIT_SHA}")
           fi
 
           docker buildx imagetools create \

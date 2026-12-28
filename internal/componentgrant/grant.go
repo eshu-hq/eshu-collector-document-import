@@ -84,7 +84,8 @@ func EvaluateEmission(
 	now time.Time,
 ) (allowed, governed bool) {
 	trimmed := strings.TrimSpace(kind)
-	if _, ok := governedKinds[trimmed]; !ok {
+	wantVersion, ok := governedKinds[trimmed]
+	if !ok || schemaVersion != wantVersion {
 		return false, true
 	}
 	covered := grantedCoreKinds(producerID, version, scopes, grants, now)

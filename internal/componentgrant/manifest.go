@@ -224,7 +224,8 @@ func (f FactFamily) validate(producerID string, granted map[string][]string) err
 	if err := validateIdentifier("fact kind", f.Kind); err != nil {
 		return err
 	}
-	if _, ok := governedKinds[f.Kind]; !ok {
+	wantVersion, ok := governedKinds[f.Kind]
+	if !ok {
 		return fmt.Errorf("fact kind %q is outside the governed documentation set for %q", f.Kind, producerID)
 	}
 	if err := validatePayloadSchemaRef(f.PayloadSchemaRef); err != nil {
@@ -237,6 +238,9 @@ func (f FactFamily) validate(producerID string, granted map[string][]string) err
 	for _, version := range f.SchemaVersions {
 		if strings.TrimSpace(version) == "" {
 			return fmt.Errorf("fact kind %q has an empty schema version", f.Kind)
+		}
+		if version != wantVersion {
+			return fmt.Errorf("fact kind %q schema version %q is outside the governed documentation set (want %q) for %q", f.Kind, version, wantVersion, producerID)
 		}
 		if !slices.Contains(covered, version) {
 			return fmt.Errorf("fact kind %q schema version %q has no live producer grant for %q", f.Kind, version, producerID)

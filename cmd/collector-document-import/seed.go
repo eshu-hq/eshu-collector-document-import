@@ -95,6 +95,9 @@ func seedComponent(dest, imageRef, collectorSrc, manifestSrc, platform string, e
 	if image == nil || image.Kind != yaml.ScalarNode {
 		return fmt.Errorf("seed manifest %q declares no spec.artifacts image for platform %q to stamp", manifestSrc, platform)
 	}
+	if strings.Count(imageRef, "@") != 1 {
+		return fmt.Errorf("collector seed --image-ref %q: must contain a single digest separator '@'", imageRef)
+	}
 	if repo := seedImageRepoOfRef(imageRef); repo != seedImageRepo {
 		return fmt.Errorf("collector seed --image-ref %q: repo %q is not this component's seed repository %q", imageRef, repo, seedImageRepo)
 	}
