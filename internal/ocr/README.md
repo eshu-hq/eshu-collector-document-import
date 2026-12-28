@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`collector/document/ocr` turns reviewed local OCR output for image documentation
+`internal/ocr` turns reviewed local OCR output for image documentation
 artifacts into source-neutral documentation document and section facts. It
 exists so image OCR can be tested and read back without enabling a hosted
 collector path or treating screenshot text as operational truth.
@@ -40,8 +40,7 @@ See `doc.go` for the godoc-rendered package contract.
   cgo, or logging.
 - The general-purpose backend is the `tesseract` subpackage: a pinned
   tesseract 5.5.0 LSTM binary run out of process per image, with its own
-  bounds, digest pinning, and OCR telemetry. See its README and
-  `docs/internal/design/9728-ocr-engine-backend.md`.
+  bounds, digest pinning, and OCR telemetry. See `internal/ocr/tesseract/README.md`.
 
 ## Local engine bounds
 
@@ -65,8 +64,8 @@ Fixture evidence for this backend (it does not discharge gate 2;
 the general-purpose backend is the `tesseract` subpackage):
 
 ```sh
-cd go && go test ./internal/collector/document/ocr -count=1
-cd go && go test -race ./internal/collector/document/ocr -count=1
+go test ./internal/ocr -count=1
+go test -race ./internal/ocr -count=1
 ```
 
 The engine tests prove bounded recognition, cap rejection, cancellation,
@@ -369,8 +368,8 @@ future runtime integration must add bounded extraction attempt metrics, warning
 class counts, elapsed time, source bytes, image dimensions, OCR region counts,
 redaction counts, logs, spans, and status evidence before enablement.
 
-Benchmark command: `go test ./internal/collector/document/ocr
-./internal/collector/preflight/picture -count=1` proves OCR fact construction is
+Benchmark command: `go test ./internal/ocr
+./internal/preflight/picture -count=1` proves OCR fact construction is
 bounded by image preflight limits, synthetic OCR regions, and section text
 bounds without adding discovery, queue, graph, or runtime work.
 

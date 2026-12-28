@@ -103,7 +103,7 @@ number of times. `TestExtendSecretRunsIsLinear` pins 200,000 token lines,
 200,000 seed lines, and one 1 MiB token. The per-measure method, the docs-corpus
 false-positive table, and the real-tesseract numbers are in
 
-`go test -race ./internal/collector/document/ocr/...
+`go test -race ./internal/ocr/...
 -count=1` passes, and `bash scripts/prove-ocr-sandbox.sh --platform linux/arm64`
 passes with the new `key-body.png` fixture.
 
