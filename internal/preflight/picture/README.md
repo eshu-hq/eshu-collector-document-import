@@ -56,11 +56,9 @@ frame counts, elapsed time, skipped external references, metadata redaction,
 and resource outcomes through collector telemetry before enabling OCR
 ingestion.
 
-Performance check: `go test ./internal/collector/preflight/picture
--count=1` proves image preflight is bounded by source bytes, pixel limits, and
-metadata-only classification. `go test ./internal/collector -run
-'Image|DocumentationDefaultOff' -count=1` proves image formats remain outside
-documentation extraction by default.
+Performance check: `go test ./internal/preflight/picture -count=1` proves image
+preflight is bounded by source bytes, pixel limits, and metadata-only
+classification.
 
 This package emits no facts, metrics, spans,
 logs, status rows, or graph writes. Future OCR wiring must add runtime
