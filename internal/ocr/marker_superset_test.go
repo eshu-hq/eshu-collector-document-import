@@ -65,7 +65,12 @@ func TestExtractRedactsAPrivateKeyLabelWithADigitAndItsContinuation(t *testing.T
 func TestContainsMarkerWordIsLinear(t *testing.T) {
 	t.Parallel()
 
-	const size = 1 << 20
+	size := 1 << 20
+	if raceEnabled {
+		// Under -race -covermode=atomic on 2-vCPU runners, 128 KiB still
+		// fails the 10s bound if quadratic while finishing linearly in <1s.
+		size = 1 << 17
+	}
 	inputs := map[string]string{
 		"dollars":     strings.Repeat("$", size),
 		"ats":         strings.Repeat("@", size),
@@ -81,7 +86,9 @@ func TestContainsMarkerWordIsLinear(t *testing.T) {
 	for name, text := range inputs {
 		name, text := name, text
 		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+			if !raceEnabled {
+				t.Parallel()
+			}
 			start := time.Now()
 			containsMarkerWord(text)
 			if elapsed := time.Since(start); elapsed > 10*time.Second {

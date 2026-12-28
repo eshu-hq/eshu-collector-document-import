@@ -262,7 +262,15 @@ func TestSecretTokenShapes(t *testing.T) {
 func TestExtendSecretRunsIsLinear(t *testing.T) {
 	t.Parallel()
 
-	const count = 200_000
+	count := 200_000
+	bigRepeats := 1 << 18
+	if raceEnabled {
+		// Under -race -covermode=atomic on 2-vCPU runners, 4k lines still
+		// blows past the 10s bound if quadratic (1.6e7 pairs) while linear
+		// stays well under the bound.
+		count = 4_000
+		bigRepeats = 1 << 14
+	}
 	regions := make([]Region, 0, count+1)
 	regions = append(regions, Region{Text: "Password:"})
 	for range count {
@@ -290,7 +298,7 @@ func TestExtendSecretRunsIsLinear(t *testing.T) {
 		t.Fatalf("seed lines were kept, want every one withheld")
 	}
 
-	big := strings.Repeat("Ab3d", 1<<18)
+	big := strings.Repeat("Ab3d", bigRepeats)
 	start = time.Now()
 	_, _ = isRunToken(big), isSeedToken(big)
 	if elapsed := time.Since(start); elapsed > 10*time.Second {
