@@ -2,12 +2,11 @@
 
 ## Purpose
 
-This binary drains one batch of operator-supplied, reviewed image artifacts
-through `document/ocr` extraction and commits the resulting envelopes with the
-normal ingestion store. It is the first disabled-by-default in-tree caller of
-a dormant document-import capability:
-it creates the non-test call edge the gate-1 checklist needs without enabling
-any hosted path.
+This standalone pure-Go (`CGO_ENABLED=0`) satellite binary drains one batch of
+operator-supplied, reviewed image artifacts through `internal/ocr` extraction
+and emits the resulting `documentation_document` / `documentation_section`
+facts over `collector-sdk/v1alpha1` stdio (`--sdk-stdio`), or materializes its
+seed payload (`seed --dest <dir> --image-ref <repo@sha256:…>`).
 
 ## Ownership boundary
 
@@ -32,7 +31,7 @@ Package `main`; nothing is imported by other packages.
 - `dirSource`, `newDirSource` — `collector.Source` adapter: one generation per
   distinct artifact, identity from content SHA-256.
 - `drainOnce` — one-shot commit loop over the source.
-- `buildDrain`, `buildEngine` — pinned backend verification and drain wiring.
+- `buildEngine` — pinned backend verification.
 - `runSeedCommand`, `seedComponent`, `parseSeedArgs` (`seed.go`) plus
   `enginePayloadForPlatform`, `seedEnginePayload` (`engine.go`) — the
   satellite seed branch: copy the caller, the installed manifest (stamped
@@ -49,7 +48,7 @@ See `doc.go` for the full godoc contract.
 
 ## Satellite activation (Event-B)
 
-The seed image (`Dockerfile.seed`, provenance in `image-provenance.md`)
+The seed image (root `Dockerfile`, provenance in `image-provenance.md`)
 carries the caller at `/usr/local/bin/collector` (plus the legacy
 `/usr/local/bin/eshu-collector-document-import` and `/collector` symlinks)
 and the component manifest at `/manifest.yaml`. The activation chart runs
@@ -144,7 +143,5 @@ Digests accept an optional `sha256:` prefix. Caps come from the pinned
 
 ## Related docs
 
-- Design rationale: `docs/internal/design/9728-ocr-engine-backend.md`.
-  (to be filed with the wiring PR).
-- Runbook for future cutover work: the satellite collector runbook merged for
-  the extracted collectors.
+- Repository overview: `README.md`.
+- OCR extraction contract: `internal/ocr/README.md` and `internal/ocr/tesseract/README.md`.

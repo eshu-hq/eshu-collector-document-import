@@ -2,13 +2,10 @@
 
 ## Purpose
 
-`collector/document/ocr/tesseract` is the general-purpose OCR backend for
-image documentation (toward gate 2, which it does not meet
-on its own; see the design record). It reads mixed-case,
+`internal/ocr/tesseract` is the general-purpose OCR backend for
+image documentation. It reads mixed-case,
 proportional-font text from PNG, JPEG, first-frame GIF, and WebP by running a
 pinned tesseract binary out of process, one bounded subprocess per image.
-The backend decision and its alternatives are recorded in
-`docs/internal/design/9728-ocr-engine-backend.md`.
 
 ## Ownership boundary
 
@@ -96,7 +93,7 @@ parent reported 590 MB that way (`TestRunReportsChildOnlyPeakRSS`).
 ## Verification
 
 ```sh
-cd go && go test -race ./internal/collector/document/ocr/tesseract -count=1
+go test -race ./internal/ocr/tesseract -count=1
 bash scripts/prove-ocr-sandbox.sh                          # host architecture
 bash scripts/prove-ocr-sandbox.sh --platform linux/amd64   # qemu on arm64 hosts
 ```

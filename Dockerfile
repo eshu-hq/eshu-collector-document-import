@@ -72,6 +72,7 @@ RUN set -eu; \
     got="$(printf '%s\n' "${libs}" | sha256sum | awk '{print $1}')"; \
     [ "${got}" = "${EXPECT_LIBS_SHA256}" ] || { echo "GATE FAIL: library set sha256:${got} != pinned ${EXPECT_LIBS_SHA256}; re-record specs/satellite-pins" >&2; exit 1; }; \
     echo "GATE PASS: ocr satellite pins hold (binary, ${EXPECT_ENGINE_VERSION}, model, $(printf '%s\n' "${libs}" | wc -l) libraries)"
+LABEL org.opencontainers.image.source="https://github.com/eshu-hq/eshu-collector-document-import"
 USER 65532:65532
 WORKDIR /data
 ENTRYPOINT ["/usr/local/bin/collector"]

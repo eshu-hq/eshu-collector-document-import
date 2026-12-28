@@ -157,6 +157,8 @@ jobs:
           push: true
           provenance: false
           sbom: false
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:seed-${{ needs.verify.outputs.short_sha }}-${{ matrix.arch }}
           build-args: |
             ESHU_VERSION=${{ needs.verify.outputs.version }}

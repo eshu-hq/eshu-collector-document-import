@@ -52,7 +52,7 @@ func repoManifestGrants() []componentgrant.ProducerGrant {
 }
 
 // provenSeedImages are the integration-proven seed images: the `docker
-// build` of Dockerfile.seed records its content digests in
+// build` of the root Dockerfile records its content digests in
 // image-provenance.md (both gates PASS per arch), and the manifest
 // artifacts entries pin the same digests. A seed rebuild re-pins these
 // constants in the same commit as the manifest fill.
