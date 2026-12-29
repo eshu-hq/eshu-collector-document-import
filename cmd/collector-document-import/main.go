@@ -16,11 +16,16 @@ const applicationName = "eshu-collector-document-import"
 
 func main() {
 	if err := runCLI(context.Background(), os.Args[1:], os.Stdout, os.Stderr); err != nil {
-		if !hasSDKStdioFlag(os.Args[1:]) {
-			_, _ = fmt.Fprintln(os.Stderr, err)
-		}
+		writeCLIError(os.Args[1:], err, os.Stderr)
 		os.Exit(1)
 	}
+}
+
+func writeCLIError(args []string, err error, stderr io.Writer) {
+	if err == nil || hasSDKStdioFlag(args) {
+		return
+	}
+	_, _ = fmt.Fprintln(stderr, err)
 }
 
 func runCLI(ctx context.Context, args []string, stdout, stderr io.Writer) error {
