@@ -150,7 +150,12 @@ func TestNoCoreModuleImports(t *testing.T) {
 			"github.com/eshu-hq/eshu-collector-document-import/internal/ocr",
 			"github.com/eshu-hq/eshu-sdk/collector",
 			"github.com/eshu-hq/eshu-sdk/factschema",
+			"github.com/eshu-hq/eshu-sdk/otel",
 			"github.com/eshu-hq/eshu-sdk/runtimecontract/scope",
+			"go.opentelemetry.io/otel",
+			"go.opentelemetry.io/otel/metric",
+			"go.opentelemetry.io/otel/trace",
+			"github.com/go-logr/logr",
 		} {
 			if isForbiddenCoreModulePath(allowed) {
 				t.Errorf("isForbiddenCoreModulePath(%q) = true, want false", allowed)
@@ -213,8 +218,9 @@ func TestGAEshuPins(t *testing.T) {
 	t.Run("seeded_ga_version_classifier", func(t *testing.T) {
 		t.Parallel()
 		for _, tc := range []struct{ mod, ver string }{
-			{"github.com/eshu-hq/eshu-sdk/collector", "v0.4.1-rc.1"},
+			{"github.com/eshu-hq/eshu-sdk/collector", "v0.5.0-rc.1"},
 			{"github.com/eshu-hq/eshu-sdk/factschema", "v0.2.0-beta.1"},
+			{"github.com/eshu-hq/eshu-sdk/otel", "v0.1.0-rc.1"},
 			{"github.com/eshu-hq/eshu-sdk/runtimecontract", "v0.0.0-20261226120000-abcdef123456"},
 		} {
 			if !isForbiddenEshuVersion(tc.mod, tc.ver) {
@@ -222,10 +228,11 @@ func TestGAEshuPins(t *testing.T) {
 			}
 		}
 		for _, tc := range []struct{ mod, ver string }{
-			{"github.com/eshu-hq/eshu-sdk/collector", "v0.4.1"},
+			{"github.com/eshu-hq/eshu-sdk/collector", "v0.5.0"},
 			{"github.com/eshu-hq/eshu-sdk/factschema", "v0.2.0"},
-			{"github.com/eshu-hq/eshu-sdk/runtimecontract", "v0.3.1"},
-			{"golang.org/x/mod", "v0.42.0-0.20260101000000-abcdef123456"},
+			{"github.com/eshu-hq/eshu-sdk/otel", "v0.1.0"},
+			{"github.com/eshu-hq/eshu-sdk/runtimecontract", "v0.5.0"},
+			{"golang.org/x/mod", "v0.43.0-0.20260101000000-abcdef123456"},
 		} {
 			if isForbiddenEshuVersion(tc.mod, tc.ver) {
 				t.Errorf("isForbiddenEshuVersion(%q, %q) = true, want false", tc.mod, tc.ver)
@@ -249,8 +256,8 @@ func TestGAEshuPins(t *testing.T) {
 				}
 			}
 		}
-		if eshuCount < 3 {
-			t.Fatalf("checked %d github.com/eshu-hq/eshu-* requires in go.mod, want >= 3", eshuCount)
+		if eshuCount < 4 {
+			t.Fatalf("checked %d github.com/eshu-hq/eshu-* requires in go.mod, want >= 4", eshuCount)
 		}
 	})
 }

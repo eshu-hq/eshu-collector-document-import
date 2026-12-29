@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,9 +15,11 @@ import (
 	"time"
 
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/eshu-hq/eshu-collector-document-import/internal/componentgrant"
 	"github.com/eshu-hq/eshu-collector-document-import/internal/ocr"
+	"github.com/eshu-hq/eshu-collector-document-import/internal/ocr/tesseract"
 )
 
 // stdioTestEnv returns operator configuration for the stdio adapter with a
@@ -131,6 +134,13 @@ func decodeStdioResult(t *testing.T, stdout *bytes.Buffer) sdkcollector.Result {
 	return result
 }
 
+// stdioStubFactory adapts a test extractor to extractorFactory.
+func stdioStubFactory(eng extractor) extractorFactory {
+	return func(Config, trace.Tracer, *tesseract.Instruments, *slog.Logger) (extractor, error) {
+		return eng, nil
+	}
+}
+
 // TestSDKStdioClaimDrainAck proves one claimed generation drains the
 // activation artifact dir through the existing drain and acks a complete
 // SDK result carrying the drained documentation facts.
@@ -146,10 +156,11 @@ func TestSDKStdioClaimDrainAck(t *testing.T) {
 
 	var stdout bytes.Buffer
 	err := serveSDKStdio(context.Background(), bytes.NewReader(stdioTestRequest(t, stdioTestClaim())), &stdout, sdkStdioDeps{
-		getenv:       func(key string) string { return stdioTestEnv(t, dir)[key] },
-		manifestPath: seedTestManifest(t, filepath.Join(work, "manifest.yaml")),
-		grantHome:    grantHome,
-		newExtractor: func(Config) (extractor, error) { return engine, nil },
+		getenv:            func(key string) string { return stdioTestEnv(t, dir)[key] },
+		manifestPath:      seedTestManifest(t, filepath.Join(work, "manifest.yaml")),
+		grantHome:         grantHome,
+		newExtractor:      stdioStubFactory(engine),
+		disableGlobalOTEL: true,
 	})
 	if err != nil {
 		t.Fatalf("serveSDKStdio: %v", err)
@@ -191,10 +202,11 @@ func TestSDKStdioEmptyDrainAcksUnchanged(t *testing.T) {
 
 	var stdout bytes.Buffer
 	err := serveSDKStdio(context.Background(), bytes.NewReader(stdioTestRequest(t, stdioTestClaim())), &stdout, sdkStdioDeps{
-		getenv:       func(key string) string { return stdioTestEnv(t, t.TempDir())[key] },
-		manifestPath: seedTestManifest(t, filepath.Join(work, "manifest.yaml")),
-		grantHome:    grantHome,
-		newExtractor: func(Config) (extractor, error) { return stdioTestEngine(), nil },
+		getenv:            func(key string) string { return stdioTestEnv(t, t.TempDir())[key] },
+		manifestPath:      seedTestManifest(t, filepath.Join(work, "manifest.yaml")),
+		grantHome:         grantHome,
+		newExtractor:      stdioStubFactory(stdioTestEngine()),
+		disableGlobalOTEL: true,
 	})
 	if err != nil {
 		t.Fatalf("serveSDKStdio: %v", err)
@@ -220,10 +232,11 @@ func TestSDKStdioGrantDeniedAcksTerminal(t *testing.T) {
 
 	var stdout bytes.Buffer
 	err := serveSDKStdio(context.Background(), bytes.NewReader(stdioTestRequest(t, stdioTestClaim())), &stdout, sdkStdioDeps{
-		getenv:       func(key string) string { return stdioTestEnv(t, dir)[key] },
-		manifestPath: seedTestManifest(t, filepath.Join(work, "manifest.yaml")),
-		grantHome:    t.TempDir(),
-		newExtractor: func(Config) (extractor, error) { return stdioTestEngine(), nil },
+		getenv:            func(key string) string { return stdioTestEnv(t, dir)[key] },
+		manifestPath:      seedTestManifest(t, filepath.Join(work, "manifest.yaml")),
+		grantHome:         t.TempDir(),
+		newExtractor:      stdioStubFactory(stdioTestEngine()),
+		disableGlobalOTEL: true,
 	})
 	if err != nil {
 		t.Fatalf("serveSDKStdio on a denied grant: %v (want a terminal ack, not a process failure)", err)
@@ -259,10 +272,11 @@ func TestSDKStdioRejectsBadInput(t *testing.T) {
 	recordDocGrants(t, grantHome)
 	deps := func() sdkStdioDeps {
 		return sdkStdioDeps{
-			getenv:       func(key string) string { return stdioTestEnv(t, t.TempDir())[key] },
-			manifestPath: seedTestManifest(t, filepath.Join(work, "manifest.yaml")),
-			grantHome:    grantHome,
-			newExtractor: func(Config) (extractor, error) { return stdioTestEngine(), nil },
+			getenv:            func(key string) string { return stdioTestEnv(t, t.TempDir())[key] },
+			manifestPath:      seedTestManifest(t, filepath.Join(work, "manifest.yaml")),
+			grantHome:         grantHome,
+			newExtractor:      stdioStubFactory(stdioTestEngine()),
+			disableGlobalOTEL: true,
 		}
 	}
 	badProtocol, err := json.Marshal(sdkStdioRequest{

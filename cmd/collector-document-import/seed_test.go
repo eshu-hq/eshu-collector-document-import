@@ -60,7 +60,7 @@ spec:
       phases:
         - documentation_materialization
   telemetry:
-    metricsPrefix: eshu_dp_collector_document_import_
+    metricsPrefix: eshu_dp_ocr_
 `
 	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatalf("write test manifest: %v", err)
@@ -315,7 +315,7 @@ spec:
       phases:
         - documentation_materialization
   telemetry:
-    metricsPrefix: eshu_dp_collector_document_import_
+    metricsPrefix: eshu_dp_ocr_
 `
 	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatalf("write build-frozen manifest: %v", err)

@@ -4,7 +4,7 @@ GOLANGCI_LINT_VERSION ?= v2.13.0
 
 export CGO_ENABLED := 0
 
-.PHONY: build test race vet lint tidy-check file-cap dir-cap boundary apk-floors pre-push
+.PHONY: build test race coverage vet lint tidy-check file-cap dir-cap boundary apk-floors pre-push ci
 
 build:
 	$(GO) build ./...
@@ -14,6 +14,13 @@ test:
 
 race:
 	CGO_ENABLED=1 $(GO) test -race -count=1 ./...
+
+coverage:
+	@tmp=$$(mktemp); trap 'rm -f "$$tmp"' EXIT; \
+	$(GO) test -count=1 -coverprofile="$$tmp" ./... && \
+	total=$$($(GO) tool cover -func="$$tmp" | awk '/^total:/ {gsub(/%/, "", $$3); print $$3}'); \
+	echo "Total coverage: $${total}% (floor: 75%)"; \
+	awk -v cov="$$total" 'BEGIN { exit (cov + 0 < 75.0) ? 1 : 0 }'
 
 vet:
 	$(GO) vet ./...
@@ -44,3 +51,5 @@ apk-floors:
 	bash scripts/verify-apk-floors.sh --dockerfile docker/satellites/ocr/Dockerfile
 
 pre-push: vet lint tidy-check file-cap dir-cap boundary build test
+
+ci: vet lint tidy-check file-cap dir-cap boundary build test race coverage apk-floors

@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -47,6 +48,58 @@ func TestRunCLIRejectsUnsupportedModes(t *testing.T) {
 				if !strings.Contains(msg, mode) {
 					t.Errorf("usage error %q missing mode %q", msg, mode)
 				}
+			}
+		})
+	}
+}
+
+func TestWriteCLIErrorSuppressesPlainStderrInSDKStdioMode(t *testing.T) {
+	t.Parallel()
+
+	sampleErr := errors.New("boom: plain cli error")
+	for name, tc := range map[string]struct {
+		args      []string
+		err       error
+		wantEmpty bool
+	}{
+		"sdk-stdio flag suppresses plain stderr": {
+			args:      []string{"--sdk-stdio"},
+			err:       sampleErr,
+			wantEmpty: true,
+		},
+		"sdk-stdio with extra args suppresses plain stderr": {
+			args:      []string{"--sdk-stdio", "--extra"},
+			err:       sampleErr,
+			wantEmpty: true,
+		},
+		"single dash flag prints error": {
+			args:      []string{"-sdk-stdio"},
+			err:       sampleErr,
+			wantEmpty: false,
+		},
+		"nil error writes nothing": {
+			args:      []string{"seed"},
+			err:       nil,
+			wantEmpty: true,
+		},
+		"non-stdio mode prints error": {
+			args:      []string{"seed"},
+			err:       sampleErr,
+			wantEmpty: false,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var stderr bytes.Buffer
+			writeCLIError(tc.args, tc.err, &stderr)
+			if tc.wantEmpty {
+				if stderr.Len() != 0 {
+					t.Fatalf("stderr = %q, want empty", stderr.String())
+				}
+				return
+			}
+			if got := strings.TrimSpace(stderr.String()); got != sampleErr.Error() {
+				t.Fatalf("stderr = %q, want %q", got, sampleErr.Error())
 			}
 		})
 	}

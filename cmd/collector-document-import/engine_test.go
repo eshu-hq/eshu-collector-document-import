@@ -402,10 +402,11 @@ func TestClaimUsesEmbeddedManifest(t *testing.T) {
 
 	var stdout bytes.Buffer
 	err := serveSDKStdio(context.Background(), bytes.NewReader(stdioTestRequest(t, stdioTestClaim())), &stdout, sdkStdioDeps{
-		getenv:       func(key string) string { return stdioTestEnv(t, t.TempDir())[key] },
-		manifestPath: "",
-		grantHome:    grantHome,
-		newExtractor: func(Config) (extractor, error) { return stdioTestEngine(), nil },
+		getenv:            func(key string) string { return stdioTestEnv(t, t.TempDir())[key] },
+		manifestPath:      "",
+		grantHome:         grantHome,
+		newExtractor:      stdioStubFactory(stdioTestEngine()),
+		disableGlobalOTEL: true,
 	})
 	if err != nil {
 		t.Fatalf("serveSDKStdio with the embedded manifest: %v", err)

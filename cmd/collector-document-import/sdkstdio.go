@@ -4,10 +4,9 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -15,21 +14,28 @@ import (
 	"time"
 
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
+	sdkstdio "github.com/eshu-hq/eshu-sdk/collector/stdio"
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/buildinfo"
 	"github.com/eshu-hq/eshu-sdk/runtimecontract/scope"
-	"gopkg.in/yaml.v3"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/trace"
 
-	collectordocumentimport "github.com/eshu-hq/eshu-collector-document-import"
 	"github.com/eshu-hq/eshu-collector-document-import/internal/componentgrant"
 	"github.com/eshu-hq/eshu-collector-document-import/internal/docfacts"
+	"github.com/eshu-hq/eshu-collector-document-import/internal/ocr/tesseract"
 )
 
 // sdkStdioRequest mirrors core extensionhost.Request on the stdio wire.
 type sdkStdioRequest struct {
-	ProtocolVersion string                `json:"protocol_version"`
-	Claim           sdkcollector.Claim    `json:"claim"`
-	Contract        sdkcollector.Contract `json:"contract"`
-	Config          map[string]any        `json:"config,omitempty"`
-	Continuation    json.RawMessage       `json:"continuation,omitempty"`
+	ProtocolVersion string                     `json:"protocol_version"`
+	Claim           sdkcollector.Claim         `json:"claim"`
+	Contract        sdkcollector.Contract      `json:"contract"`
+	Config          map[string]any             `json:"config,omitempty"`
+	Continuation    json.RawMessage            `json:"continuation,omitempty"`
+	TraceContext    *sdkcollector.TraceContext `json:"trace_context,omitempty"`
 }
 
 const (
@@ -37,6 +43,10 @@ const (
 	// synthetic window emitter: the host's request is a bounded claim
 	// envelope and anything past the cap fails closed.
 	sdkStdioMaxRequestBytes = 4 << 20
+	// sdkStdioDefaultMaxResultBytes bounds the encoded JSON result written to
+	// stdout (matching paging.DefaultStdoutLimitBytes). Telemetry is dropped
+	// before facts when attaching Result.Telemetry would cross this cap.
+	sdkStdioDefaultMaxResultBytes int64 = 4 << 20
 	// grantDeniedFailureClass is the bounded failure class a terminal
 	// denial ack carries. The host records it on the claim, so a
 	// deterministic denial terminal-fails instead of burning the attempt
@@ -48,16 +58,23 @@ const (
 	componentHomeEnv = "ESHU_COMPONENT_HOME"
 )
 
+// extractorFactory constructs the OCR extractor with live OpenTelemetry
+// signals for one claim invocation.
+type extractorFactory func(Config, trace.Tracer, *tesseract.Instruments, *slog.Logger) (extractor, error)
+
 // sdkStdioDeps carries the stdio adapter's seams. Production wires the
 // installed manifest, the activation registry home, and the pinned engine;
-// tests inject a stub extractor, a temp manifest, and a temp grant home so
-// no test needs tesseract, Postgres, or a live backend.
+// tests inject a stub extractor, a temp manifest, a temp grant home, a tight
+// byte cap, or span recorders so no test needs tesseract or a live backend.
 type sdkStdioDeps struct {
-	getenv       func(string) string
-	manifestPath string
-	grantHome    string
-	newExtractor func(Config) (extractor, error)
-	logger       *slog.Logger
+	getenv            func(string) string
+	manifestPath      string
+	grantHome         string
+	newExtractor      extractorFactory
+	stderr            io.Writer
+	maxResultBytes    int64
+	disableGlobalOTEL bool
+	spanProcessors    []sdktrace.SpanProcessor
 }
 
 // captureCommitter holds one drain in memory instead of committing it to
@@ -85,49 +102,138 @@ func (c *captureCommitter) CommitScopeGeneration(
 }
 
 // serveSDKStdio serves one host claim from stdin and writes one SDK result
-// to stdout. It runs the existing startup verification (environment plus
-// pinned engine pins), drains the activation artifact dir through the
-// untouched drainOnce, and commits the drained envelopes into the SDK
-// result only when the activation's live producer grants authorize every
-// emitted kind. A deterministic grant denial acks a terminal result so the
-// host terminal-fails the claim; any other failure is a process error so
-// the host can retry it.
+// to stdout. It bootstraps canonical OpenTelemetry via sdkotel.BootstrapCollector,
+// runs startup verification and the pinned OCR drain with live Meter/Tracer/
+// Logger signals, relays bounded eshu_dp_ocr_* deltas in Result.Telemetry, and
+// commits the drained envelopes into the SDK result only when live producer
+// grants authorize every emitted kind.
 func serveSDKStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, deps sdkStdioDeps) error {
+	silenceOTELGlobals()
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	getenv := deps.getenv
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	logger := deps.logger
-	if logger == nil {
-		logger = sdkStdioDiscardLogger()
+	stderr := deps.stderr
+	if stderr == nil {
+		stderr = io.Discard
 	}
-	manifestPath := deps.manifestPath
+	maxResultBytes := deps.maxResultBytes
+	if maxResultBytes <= 0 {
+		maxResultBytes = sdkStdioDefaultMaxResultBytes
+	}
 	newExtractor := deps.newExtractor
 	if newExtractor == nil {
 		newExtractor = defaultSDKStdioExtractor
 	}
 
+	fallbackLogger := newFallbackLogger(stderr)
 	request, err := decodeSDKStdioRequest(stdin)
 	if err != nil {
-		return err
+		fallbackLogger.WarnContext(ctx, "sdk-stdio request rejected", slog.String("reason", reasonDecodeRequestFailed))
+		return boundedSDKStdioError(reasonDecodeRequestFailed, nil)
 	}
-	if strings.TrimSpace(request.ProtocolVersion) != sdkcollector.ProtocolVersionV1Alpha1 {
-		return fmt.Errorf("sdk-stdio protocol_version %q is unsupported; this caller speaks %q", request.ProtocolVersion, sdkcollector.ProtocolVersionV1Alpha1)
+	if err := sdkstdio.RequireProtocol(request.ProtocolVersion, sdkcollector.ProtocolVersionV1Alpha1); err != nil {
+		fallbackLogger.WarnContext(ctx, "sdk-stdio protocol rejected", slog.String("reason", reasonUnsupportedProtocol))
+		return boundedSDKStdioError(reasonUnsupportedProtocol, sdkcollector.ErrUnsupportedProtocol)
 	}
+
+	sdkReq := sdkcollector.Request{
+		ProtocolVersion: request.ProtocolVersion,
+		Claim:           request.Claim,
+		Contract:        request.Contract,
+		Config:          request.Config,
+		TraceContext:    request.TraceContext,
+	}
+	tracedCtx, rt, err := sdkotel.BootstrapCollector(ctx, sdkotel.CollectorConfig{
+		ServiceName:            applicationName,
+		ServiceVersion:         buildinfo.AppVersion(),
+		Component:              "collector",
+		RuntimeRole:            "collector",
+		LogWriter:              stderr,
+		DisableGlobalProviders: deps.disableGlobalOTEL,
+	}, sdkReq)
+	if err != nil {
+		fallbackLogger.WarnContext(ctx, "sdk-stdio telemetry bootstrap failed", slog.String("reason", reasonTelemetryBootstrapFailed))
+		return boundedSDKStdioError(reasonTelemetryBootstrapFailed, nil)
+	}
+	for _, sp := range deps.spanProcessors {
+		if sp != nil {
+			rt.TracerProvider.RegisterSpanProcessor(sp)
+		}
+	}
+	defer func() {
+		shutdownCtx := context.WithoutCancel(tracedCtx)
+		if shutdownErr := rt.Shutdown(shutdownCtx); shutdownErr != nil {
+			rt.Logger.WarnContext(shutdownCtx, "collector telemetry shutdown failed",
+				slog.String("reason", reasonTelemetryShutdownFailed),
+			)
+		}
+	}()
+
+	claims, err := newClaimInstruments(rt.Meter(""))
+	if err != nil {
+		rt.Logger.WarnContext(tracedCtx, "sdk-stdio telemetry instrument init failed", slog.String("reason", reasonTelemetryInitFailed))
+		return boundedSDKStdioError(reasonTelemetryInitFailed, nil)
+	}
+	ocrInst, err := tesseract.NewInstruments(rt.Meter(""))
+	if err != nil {
+		rt.Logger.WarnContext(tracedCtx, "sdk-stdio OCR instrument init failed", slog.String("reason", reasonTelemetryInitFailed))
+		return boundedSDKStdioError(reasonTelemetryInitFailed, nil)
+	}
+
+	claimStart := time.Now()
+	claimCtx, claimSpan := rt.Tracer("").Start(tracedCtx, spanOCRClaim)
+	claimOutcome := claimOutcomeError
+	failureReason := ""
+	var scanSummary scanReport
+	generationsCount := 0
+	factsCount := 0
+	claimRecorded := false
+	defer func() {
+		if !claimRecorded {
+			claims.recordClaim(context.WithoutCancel(claimCtx), claimOutcome, time.Since(claimStart))
+		}
+		claimSpan.SetAttributes(
+			attribute.String("ocr.claim.outcome", canonicalClaimOutcome(claimOutcome)),
+			attribute.Int("ocr.artifacts.accepted", len(scanSummary.artifacts)),
+			attribute.Int("ocr.artifacts.skipped_irregular", scanSummary.skippedIrregular),
+			attribute.Int("ocr.artifacts.skipped_oversize", scanSummary.skippedOversize),
+			attribute.Int("ocr.artifacts.skipped_duplicate", scanSummary.skippedDuplicate),
+			attribute.Int("ocr.artifacts.skipped_over_cap", scanSummary.skippedOverCap),
+			attribute.Int("ocr.generations", generationsCount),
+			attribute.Int("ocr.facts", factsCount),
+		)
+		if failureReason != "" {
+			claimSpan.SetStatus(codes.Error, canonicalFailureReason(failureReason))
+		}
+		claimSpan.End()
+	}()
+
+	failClaim := func(reason string, cause error) error {
+		code := canonicalFailureReason(reason)
+		claimOutcome = claimOutcomeError
+		failureReason = code
+		rt.Logger.WarnContext(claimCtx, "sdk-stdio claim failed", slog.String("reason", code))
+		return boundedSDKStdioError(code, cause)
+	}
+
 	cfg, err := loadImportConfig(getenv)
 	if err != nil {
-		return err
+		return failClaim(reasonConfigInvalid, nil)
 	}
 	if !cfg.Enabled {
-		return fmt.Errorf("sdk-stdio claim refused: the document import collector is disabled (set %s=true with a QA tier, an artifact dir and pinned engine)", envEnabled)
+		return failClaim(reasonCollectorDisabled, nil)
 	}
-	manifest, err := loadSDKStdioManifest(manifestPath)
+	manifest, err := loadSDKStdioManifest(deps.manifestPath)
 	if err != nil {
-		return err
+		return failClaim(reasonManifestInvalid, nil)
 	}
 	contract, err := sdkContractForManifest(manifest)
 	if err != nil {
-		return err
+		return failClaim(reasonManifestInvalid, nil)
 	}
 	validator := sdkcollector.NewValidator(contract)
 	grantHome := deps.grantHome
@@ -136,32 +242,69 @@ func serveSDKStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, deps 
 	}
 	grants := liveProducerGrants(grantHome)
 	now := time.Now().UTC()
+	denyWithTelemetry := func() error {
+		claimOutcome = claimOutcomeGrantDenied
+		failureReason = reasonGrantDenied
+		collectCtx := context.WithoutCancel(claimCtx)
+		claims.recordClaim(collectCtx, claimOutcomeGrantDenied, time.Since(claimStart))
+		claimRecorded = true
+		tel := collectSDKStdioTelemetry(collectCtx, rt)
+		if denyErr := denySDKStdio(collectCtx, stdout, validator, request.Claim, tel, maxResultBytes, rt.Logger); denyErr != nil {
+			return failClaim(denyReason(denyErr), nil)
+		}
+		return nil
+	}
 	if err := manifest.ValidateWithGrantsAt(grants, now); err != nil {
-		return denySDKStdio(stdout, validator, request.Claim, logger, fmt.Errorf("document-import activation denied: %w", err))
+		return denyWithTelemetry()
 	}
-	engine, err := newExtractor(cfg)
+
+	engine, err := newExtractor(cfg, rt.Tracer(""), ocrInst, rt.Logger)
 	if err != nil {
-		return err
+		return failClaim(reasonEngineInitFailed, nil)
 	}
-	src, err := newDirSource(cfg.ArtifactDir, sourceOptions{
+
+	scanCtx, scanSpan := rt.Tracer("").Start(claimCtx, spanOCRScan)
+	src, err := newDirSourceContext(scanCtx, cfg.ArtifactDir, sourceOptions{
 		engine:        engine,
 		sourceSystem:  cfg.SourceSystem,
 		scopePrefix:   cfg.ScopePrefix,
 		maxInputBytes: cfg.Tesseract.MaxInputBytes,
 		maxArtifacts:  cfg.MaxArtifacts,
-	}, logger)
+	}, rt.Logger)
 	if err != nil {
-		return err
+		scanSpan.SetStatus(codes.Error, reasonSourceScanFailed)
+		scanSpan.End()
+		return failClaim(reasonSourceScanFailed, nil)
 	}
+	scanSummary = src.scan
+	claims.recordScan(scanCtx, scanSummary)
+	scanSpan.SetAttributes(
+		attribute.Int("ocr.artifacts.accepted", len(scanSummary.artifacts)),
+		attribute.Int("ocr.artifacts.skipped_irregular", scanSummary.skippedIrregular),
+		attribute.Int("ocr.artifacts.skipped_oversize", scanSummary.skippedOversize),
+		attribute.Int("ocr.artifacts.skipped_duplicate", scanSummary.skippedDuplicate),
+		attribute.Int("ocr.artifacts.skipped_over_cap", scanSummary.skippedOverCap),
+	)
+	scanSpan.End()
+
 	capture := &captureCommitter{}
-	if _, _, err := drainOnce(ctx, src, capture, logger); err != nil {
-		return err
+	generationsCount, _, err = drainOnce(claimCtx, src, capture, rt.Logger)
+	if err != nil {
+		reason := reasonDrainFailed
+		switch {
+		case errors.Is(err, context.Canceled):
+			reason = reasonDrainCanceled
+		case errors.Is(err, context.DeadlineExceeded):
+			reason = reasonDrainDeadlineExceeded
+		}
+		return failClaim(reason, err)
 	}
+
 	emitted := make([]sdkcollector.Fact, 0, len(capture.envelopes))
 	for _, envelope := range capture.envelopes {
 		fact, err := docfacts.SDKFactFromEnvelope(envelope)
 		if err != nil {
-			return fmt.Errorf("sdk-stdio projects generation %q: %w", envelope.GenerationID, err)
+			return failClaim(reasonFactProjectionFailed, nil)
 		}
 		// The satellite speaks for the claim: the wire binds every fact
 		// to the claimed scope and generation while the content-derived
@@ -181,13 +324,12 @@ func serveSDKStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, deps 
 			now,
 		)
 		if !allowed {
-			return denySDKStdio(stdout, validator, request.Claim, logger, fmt.Errorf(
-				"fact kind %q is core-owned by Eshu and has no live producer grant for %q version %q",
-				fact.Kind, manifest.Metadata.ID, manifest.Metadata.Version,
-			))
+			return denyWithTelemetry()
 		}
 		emitted = append(emitted, fact)
 	}
+
+	factsCount = len(emitted)
 	result := sdkcollector.Result{
 		ProtocolVersion: sdkcollector.ProtocolVersionV1Alpha1,
 		Claim:           request.Claim,
@@ -197,139 +339,49 @@ func serveSDKStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, deps 
 		},
 	}
 	if len(emitted) == 0 {
+		claimOutcome = claimOutcomeUnchanged
 		result.State = sdkcollector.ResultUnchanged
 		result.Statuses = []sdkcollector.Status{{Class: sdkcollector.StatusComplete, FactCount: 0}}
 	} else {
+		claimOutcome = claimOutcomeComplete
 		result.State = sdkcollector.ResultComplete
 		result.Facts = emitted
 		result.Statuses = []sdkcollector.Status{{Class: sdkcollector.StatusComplete, FactCount: len(emitted)}}
 	}
+
+	collectCtx := context.WithoutCancel(claimCtx)
+	claims.recordFacts(collectCtx, emitted)
+	claims.recordClaim(collectCtx, claimOutcome, time.Since(claimStart))
+	claimRecorded = true
+	result.Telemetry = collectSDKStdioTelemetry(collectCtx, rt)
+
 	if _, err := validator.ValidateResult(result); err != nil {
-		return fmt.Errorf("sdk-stdio result fails SDK validation: %w", err)
+		return failClaim(reasonResultValidationFailed, nil)
 	}
-	return encodeSDKStdioResult(stdout, result)
-}
-
-// denySDKStdio acks a deterministic grant denial as a terminal result with
-// zero facts. The cause is logged for the operator; the ack itself carries
-// only the bounded failure class, so no grant material or payload ever
-// reaches the wire.
-func denySDKStdio(stdout io.Writer, validator sdkcollector.Validator, claim sdkcollector.Claim, logger *slog.Logger, cause error) error {
-	if logger != nil {
-		logger.Warn("sdk-stdio grant denied", "error", cause)
-	}
-	result := sdkcollector.Result{
-		ProtocolVersion: sdkcollector.ProtocolVersionV1Alpha1,
-		State:           sdkcollector.ResultTerminal,
-		Claim:           claim,
-		Generation: sdkcollector.Generation{
-			ID:         claim.GenerationID,
-			ObservedAt: time.Now().UTC(),
-		},
-		Statuses: []sdkcollector.Status{{Class: sdkcollector.StatusFailure, FailureClass: grantDeniedFailureClass}},
-	}
-	if _, err := validator.ValidateResult(result); err != nil {
-		return fmt.Errorf("sdk-stdio denial fails SDK validation: %w", err)
-	}
-	return encodeSDKStdioResult(stdout, result)
-}
-
-// decodeSDKStdioRequest reads one bounded host request. A second JSON value
-// fails closed: the host sends exactly one request per invocation.
-func decodeSDKStdioRequest(stdin io.Reader) (sdkStdioRequest, error) {
-	raw, err := io.ReadAll(io.LimitReader(stdin, sdkStdioMaxRequestBytes+1))
-	if err != nil {
-		return sdkStdioRequest{}, fmt.Errorf("sdk-stdio reads the host request: %w", err)
-	}
-	if len(raw) > sdkStdioMaxRequestBytes {
-		return sdkStdioRequest{}, fmt.Errorf("sdk-stdio host request exceeds %d bytes", sdkStdioMaxRequestBytes)
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	var request sdkStdioRequest
-	if err := decoder.Decode(&request); err != nil {
-		return sdkStdioRequest{}, fmt.Errorf("sdk-stdio decodes the host request: %w", err)
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		if err == nil {
-			return sdkStdioRequest{}, fmt.Errorf("sdk-stdio host request carries a trailing JSON value")
+	if err := encodeSDKStdioResult(collectCtx, stdout, result, maxResultBytes, rt.Logger); err != nil {
+		if errors.Is(err, errMaxResultBytesExceeded) {
+			return failClaim(reasonMaxResultBytesExceeded, nil)
 		}
-		return sdkStdioRequest{}, fmt.Errorf("sdk-stdio decodes the host request trailer: %w", err)
+		return failClaim(reasonResultEncodeFailed, nil)
 	}
-	return request, nil
+	rt.Logger.InfoContext(collectCtx, "sdk-stdio claim completed",
+		slog.String("outcome", canonicalClaimOutcome(claimOutcome)),
+		slog.Int("generations", generationsCount),
+		slog.Int("facts", factsCount),
+	)
+	return nil
 }
 
-// loadSDKStdioManifest reads the component manifest without grant context:
-// grant admission runs separately so a denial acks terminal instead of
-// failing the process. An empty path serves the embedded manifest, which is
-// the production claim path: the claim runs from the seeded payload without
-// a /manifest.yaml file beside it. A set path reads a fixture manifest for
-// tests.
-func loadSDKStdioManifest(path string) (componentgrant.Manifest, error) {
-	if strings.TrimSpace(path) == "" {
-		var manifest componentgrant.Manifest
-		if err := yaml.Unmarshal(collectordocumentimport.EmbeddedManifest, &manifest); err != nil {
-			return componentgrant.Manifest{}, fmt.Errorf("sdk-stdio decodes the embedded manifest: %w", err)
-		}
-		return manifest, nil
-	}
-	// #nosec G304 -- path is a test fixture manifest, never operator free-form input.
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return componentgrant.Manifest{}, fmt.Errorf("sdk-stdio reads the manifest %q: %w", path, err)
-	}
-	var manifest componentgrant.Manifest
-	if err := yaml.Unmarshal(raw, &manifest); err != nil {
-		return componentgrant.Manifest{}, fmt.Errorf("sdk-stdio decodes the manifest %q: %w", path, err)
-	}
-	return manifest, nil
-}
-
-// sdkContractForManifest builds the SDK validation contract from the
-// installed manifest, mirroring the host's admission contract: the protocol
-// the manifest declares and exactly the fact families it emits.
-func sdkContractForManifest(manifest componentgrant.Manifest) (sdkcollector.Contract, error) {
-	contract := sdkcollector.Contract{
-		ProtocolVersion: manifest.Spec.Runtime.SDKProtocol,
-		Facts:           make([]sdkcollector.FactDeclaration, 0, len(manifest.Spec.EmittedFacts)),
-	}
-	for _, family := range manifest.Spec.EmittedFacts {
-		declaration := sdkcollector.FactDeclaration{
-			Kind:             family.Kind,
-			SchemaVersions:   append([]string(nil), family.SchemaVersions...),
-			SourceConfidence: make([]sdkcollector.SourceConfidence, 0, len(family.SourceConfidence)),
-		}
-		for _, confidence := range family.SourceConfidence {
-			declaration.SourceConfidence = append(declaration.SourceConfidence, sdkcollector.SourceConfidence(confidence))
-		}
-		contract.Facts = append(contract.Facts, declaration)
-	}
-	if len(contract.Facts) == 0 {
-		return sdkcollector.Contract{}, fmt.Errorf("sdk-stdio manifest %q declares no emitted fact families", manifest.Metadata.ID)
-	}
-	return contract, nil
-}
-
-// liveProducerGrants reads the activation's producer grants from the
-// component registry home. An empty home or an unreadable set yields no
-// grants, which denies core-owned emission fail-closed exactly like the
-// host's emission recheck.
-func liveProducerGrants(home string) []componentgrant.ProducerGrant {
-	return componentgrant.ReadGrants(home)
-}
-
-// defaultSDKStdioExtractor verifies the pinned tesseract installation
-// through the existing engine path with satellite telemetry: no providers
-// and no database, so the child carries no exporter or store handles.
-func defaultSDKStdioExtractor(cfg Config) (extractor, error) {
-	return buildEngine(cfg.Tesseract, nil, nil, sdkStdioDiscardLogger())
-}
-
-// sdkStdioDiscardLogger silences routine drain lines in the satellite
-// child: operator visibility for the claim comes from the host's status
-// rows, and failures surface through the returned error on stderr.
-func sdkStdioDiscardLogger() *slog.Logger {
-	return slog.New(slog.NewTextHandler(io.Discard, nil))
+// defaultSDKStdioExtractor verifies the pinned tesseract installation and
+// wires the live OpenTelemetry tracer, OCR metric instruments, and canonical
+// stderr logger from sdkotel.BootstrapCollector.
+func defaultSDKStdioExtractor(
+	cfg Config,
+	tracer trace.Tracer,
+	instruments *tesseract.Instruments,
+	logger *slog.Logger,
+) (extractor, error) {
+	return buildEngine(cfg.Tesseract, tracer, instruments, logger)
 }
 
 // hasSDKStdioFlag reports whether the invocation asks for the satellite
@@ -349,20 +401,11 @@ func hasSDKStdioFlag(args []string) bool {
 func runSDKStdioCommand(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	for _, arg := range args {
 		if arg != "--sdk-stdio" {
-			return fmt.Errorf("collector --sdk-stdio takes no other arguments, got %q", arg)
+			newFallbackLogger(stderr).WarnContext(ctx, "sdk-stdio rejected unexpected arguments",
+				slog.String("reason", reasonInvalidArgs),
+			)
+			return boundedSDKStdioError(reasonInvalidArgs, nil)
 		}
 	}
-	logger := slog.New(slog.NewJSONHandler(stderr, nil))
-	return serveSDKStdio(ctx, stdin, stdout, sdkStdioDeps{getenv: os.Getenv, logger: logger})
-}
-
-// encodeSDKStdioResult writes one indented SDK result: the ack the host
-// decodes and commits.
-func encodeSDKStdioResult(stdout io.Writer, result sdkcollector.Result) error {
-	encoder := json.NewEncoder(stdout)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(result); err != nil {
-		return fmt.Errorf("sdk-stdio encodes the result: %w", err)
-	}
-	return nil
+	return serveSDKStdio(ctx, stdin, stdout, sdkStdioDeps{getenv: os.Getenv, stderr: stderr})
 }

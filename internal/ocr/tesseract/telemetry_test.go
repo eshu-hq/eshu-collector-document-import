@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -291,5 +292,55 @@ func assertNoCanary(t *testing.T, where, text string) {
 		if strings.Contains(text, canary) {
 			t.Fatalf("%s leaks OCR canary %q", where, canary)
 		}
+	}
+}
+
+func TestTelemetryClosedSetAllowlistsAndNoRawErrorEcho(t *testing.T) {
+	t.Parallel()
+
+	if got := canonicalExtractionStatus("/secret/path.png", nil); got != statusFailed {
+		t.Fatalf("canonicalExtractionStatus arbitrary = %q, want %q", got, statusFailed)
+	}
+	if got := canonicalOutcome(Outcome("https://user:pass@host")); got != OutcomeInternal {
+		t.Fatalf("canonicalOutcome arbitrary = %q, want %q", got, OutcomeInternal)
+	}
+	if got := canonicalFormat("../../../etc/passwd"); got != "unknown" {
+		t.Fatalf("canonicalFormat arbitrary = %q, want unknown", got)
+	}
+
+	// Verify failure spans set codes.Error and logs never echo raw file paths.
+	const pathCanary = "CANARY_SCRATCH_PATH_99"
+	missingScratch := filepath.Join(t.TempDir(), pathCanary, "does-not-exist")
+	engine, h := newTelemetryEngine(t, func(cfg *Config) {
+		cfg.ScratchDir = missingScratch
+	})
+	_, err := engine.Extract(context.Background(), ocr.Request{
+		ScopeID:      "scope-ocr",
+		GenerationID: "gen-1",
+		SourceName:   "docs/runbook.png",
+		Body:         fakePNG(t, 20, 10, "ok"),
+	})
+	if err == nil {
+		t.Fatal("expected error when scratch dir does not exist")
+	}
+	if strings.Contains(h.logs.String(), pathCanary) {
+		t.Fatalf("ocr failure logs leaked scratch path canary %q: %s", pathCanary, h.logs.String())
+	}
+	var sawExtractErr, sawRecognizeErr bool
+	for _, sp := range h.spans.Ended() {
+		if sp.Name() == telemetrycontract.SpanOCRExtract && sp.Status().Code == codes.Error {
+			sawExtractErr = true
+		}
+		if sp.Name() == telemetrycontract.SpanOCRRecognize && sp.Status().Code == codes.Error {
+			sawRecognizeErr = true
+		}
+		for _, attr := range sp.Attributes() {
+			if strings.Contains(attr.Value.String(), pathCanary) {
+				t.Fatalf("span %q attr %q leaked path canary", sp.Name(), attr.Key)
+			}
+		}
+	}
+	if !sawExtractErr || !sawRecognizeErr {
+		t.Fatalf("expected codes.Error on ocr.extract (%v) and ocr.recognize (%v)", sawExtractErr, sawRecognizeErr)
 	}
 }
