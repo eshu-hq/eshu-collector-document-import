@@ -23,9 +23,10 @@ On each `--sdk-stdio` invocation:
    `OTEL_EXPORTER_OTLP_INSECURE`). When unset, no OTLP exporter is started.
 4. **Cancel-safe collect & shutdown:** Both `rt.CollectTelemetry` and
    `rt.Shutdown` run under `context.WithoutCancel(ctx)` with a bounded default
-   flush timeout (`500ms`, `sdkotel.DefaultCollectorShutdownTimeout`). Any
-   non-nil error is logged via a bounded `WARN` reason code and never fails the
-   claim.
+   flush timeout (`500ms`, `sdkotel.DefaultCollectorShutdownTimeout`). Collection
+   errors log via a bounded `WARN` reason code; `rt.Shutdown` is non-fatal and
+   silenced by the installed no-op OTel error handler so telemetry teardown
+   never fails a claim.
 
 ## Metrics (`eshu_dp_ocr_*`)
 
@@ -72,9 +73,10 @@ host span (traceparent)
 ```
 
 - **Attributes:** Closed-set strings (`ocr.claim.outcome`, `status`, `outcome`,
-  `ocr.format`) and numeric counts/sizes (`ocr.artifacts.*`, `ocr.generations`,
-  `ocr.facts`, `ocr.input_bytes`, `ocr.pixels`, `ocr.peak_rss_bytes`,
-  `ocr.region_count`, `ocr.redacted_region_count`).
+  `ocr.format`), boolean (`ocr.process_started`), and numeric counts/sizes
+  (`ocr.artifacts.*`, `ocr.generations`, `ocr.facts`, `ocr.source_bytes`,
+  `ocr.input_bytes`, `ocr.pixels`, `ocr.peak_rss_bytes`, `ocr.stdout_bytes`,
+  `ocr.stderr_bytes`, `ocr.region_count`, `ocr.redacted_region_count`).
 - **Errors:** Every failure and grant-denial path sets `codes.Error` with a
   bounded closed-set reason or `tesseract.Outcome` description.
 
@@ -83,8 +85,9 @@ host span (traceparent)
 - **`stdout`:** Strictly one single-document JSON `collector.Result`. No log
   line or diagnostic text is ever written to `stdout`.
 - **`stderr`:** Canonical JSON lines emitted via `telemetrycontract` carrying
-  `service_name`, `service_namespace`, `severity_text`, `component`,
-  `runtime_role`, `trace_id`, and `span_id`.
+  `service_name`, `service_namespace`, `severity_text`, `component`, and
+  `runtime_role`, plus `trace_id` and `span_id` whenever an active claim span
+  is in scope (pre-bootstrap fallback lines omit trace IDs).
 - **Zero raw echo:** Raw file paths, filenames, artifact directory paths,
   document/OCR text, hostile request fields (such as `protocol_version`),
   OTLP endpoint URLs/userinfo, and raw `err.Error()` strings from

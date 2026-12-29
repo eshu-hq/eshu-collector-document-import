@@ -99,7 +99,7 @@ See `doc.go` for the full godoc contract.
 
 | Variable | Required when enabled | Role |
 | --- | --- | --- |
-| `ESHU_DOC_IMPORT_ENABLED` | — | Case-insensitive `true` opts in; anything else exits 0 with zero commits. |
+| `ESHU_DOC_IMPORT_ENABLED` | — | Case-insensitive `true` opts in; anything else exits 0 with zero commits in CLI mode, or exits 1 with `reason="collector_disabled"` in `--sdk-stdio` mode. |
 | `ESHU_DOC_IMPORT_TIER` | yes | Must be exactly `qa`: QA-tier-only engine injection (QA tier). |
 | `ESHU_DOC_IMPORT_ARTIFACT_DIR` | yes | Absolute directory of reviewed image files. |
 | `ESHU_DOC_IMPORT_TESSERACT_BINARY_PATH` | yes | Absolute tesseract path; never resolved via PATH. |
@@ -153,8 +153,9 @@ contract.
 
 ## Gotchas / invariants
 
-- Disabled means exit 0 with zero commits: the binary is built but never
-  deployed, and startup requires the enable flag plus dir plus every pin.
+- Disabled means zero commits: standalone CLI mode exits 0 with zero commits,
+  and `--sdk-stdio` refuses the claim with exit 1 (`reason="collector_disabled"`);
+  the binary is built but never deployed until enabled with dir plus every pin.
 - One generation per distinct content hash: duplicate bytes commit once, and
   re-runs over identical bytes name the same generation.
 - Symlinks, directories, devices, oversize files, and entries past the cap
