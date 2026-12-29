@@ -16,7 +16,9 @@ const applicationName = "eshu-collector-document-import"
 
 func main() {
 	if err := runCLI(context.Background(), os.Args[1:], os.Stdout, os.Stderr); err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, err)
+		if !hasSDKStdioFlag(os.Args[1:]) {
+			_, _ = fmt.Fprintln(os.Stderr, err)
+		}
 		os.Exit(1)
 	}
 }

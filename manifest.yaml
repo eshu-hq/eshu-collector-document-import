@@ -61,4 +61,4 @@ spec:
       phases:
         - documentation_materialization
   telemetry:
-    metricsPrefix: eshu_dp_collector_document_import_
+    metricsPrefix: eshu_dp_ocr_

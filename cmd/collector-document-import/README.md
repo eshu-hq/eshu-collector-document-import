@@ -39,10 +39,12 @@ Package `main`; nothing is imported by other packages.
   payload (`engine/` with `bin/` + flat `lib/` + `tessdata/`, every file
   SHA-256-verified during a streaming copy, plus `pin-manifest.yaml` and
   the musl loader path file `lib-path`).
-- `serveSDKStdio`, `captureCommitter` (`sdkstdio.go`) — the satellite claim
-  adapter: one host claim from stdin, existing verification plus the
-  untouched drain, grant-checked commit into the SDK ack, served against
-  the embedded manifest (`manifest.yaml` compiled into the caller).
+- `serveSDKStdio`, `captureCommitter` (`sdkstdio.go`) and `claimInstruments`
+  (`telemetry.go`) — the satellite claim adapter: one host claim from stdin,
+  canonical `eshu-sdk/otel.BootstrapCollector` telemetry wiring, existing
+  verification plus the untouched drain, grant-checked commit into the SDK
+  ack with live `Result.Telemetry` relay, served against the embedded
+  manifest (`manifest.yaml` compiled into the caller).
 
 See `doc.go` for the full godoc contract.
 
@@ -88,7 +90,10 @@ See `doc.go` for the full godoc contract.
 - `internal/preflight/picture` — metadata-only image preflight, reached transitively through `ocr.Extract`.
 - `internal/docfacts` — typed documentation fact payloads, deterministic stable IDs (`eshu-sdk/factschema/identity`), and SDK fact projection.
 - `internal/componentgrant` — read-only fail-closed producer-grant and manifest validation against `$ESHU_COMPONENT_HOME/registry.json`.
-- `eshu-sdk/collector`, `eshu-sdk/factschema`, `eshu-sdk/runtimecontract/{buildinfo,scope,telemetrycontract}` — wire protocol, schema encoders, scope, and build metadata contracts.
+- `eshu-sdk/collector`, `eshu-sdk/factschema`, `eshu-sdk/otel`,
+  `eshu-sdk/runtimecontract/{buildinfo,scope,telemetrycontract}` — wire
+  protocol, schema encoders, canonical OpenTelemetry bootstrap, scope, and
+  build metadata contracts.
 
 ## Configuration
 
@@ -112,13 +117,39 @@ Digests accept an optional `sha256:` prefix. Caps come from the pinned
 
 ## Telemetry
 
-- Metrics: `eshu_dp_ocr_extractions_total` and redacted-region counts — emitted
-  on this path through the backend's `Extract` wrapper, which is the sole
-  emitter (the raw engine call carries no instruments).
-- Spans: `SpanOCRExtract` per artifact plus the standard commit-level spans.
-- Logs: JSON lines; scan counts at startup, one line per committed generation,
-  drain totals at exit. No OCR text ever reaches logs or spans: the engine
-  contract keeps raw text out of errors, and redaction runs before envelopes.
+`--sdk-stdio` initializes OpenTelemetry through
+`github.com/eshu-hq/eshu-sdk/otel.BootstrapCollector` and wires live
+`rt.Meter`, `rt.Tracer`, and canonical `rt.Logger` into both the claim
+lifecycle and the pinned `tesseract` engine (`buildEngine`):
+
+- **Trace context:** Extracted from `req.TraceContext` (`trace_context` on
+  the stdio request) with `TRACEPARENT` / `TRACESTATE` environment fallback.
+  Optional OTLP span export uses `OTEL_EXPORTER_OTLP_*` with bounded
+  non-fatal shutdown (`500ms` default) under `context.WithoutCancel`.
+- **Metrics (`eshu_dp_ocr_*`, aligned with `manifest.yaml`):** Recorded into
+  the in-process `ManualReader` and relayed to the host in
+  `collector.Result.Telemetry`:
+  - Collector-level: `eshu_dp_ocr_claims_total`,
+    `eshu_dp_ocr_claim_duration_seconds` (explicit seconds buckets),
+    `eshu_dp_ocr_artifacts_scanned_total`, `eshu_dp_ocr_facts_emitted_total`.
+  - Engine-level (`internal/ocr/tesseract`): `eshu_dp_ocr_recognitions_total`,
+    `eshu_dp_ocr_recognition_duration_seconds` (explicit seconds buckets),
+    `eshu_dp_ocr_engine_peak_rss_bytes` (explicit bytes buckets),
+    `eshu_dp_ocr_extractions_total`, `eshu_dp_ocr_redacted_regions_total`.
+  - If attaching `Result.Telemetry` pushes the encoded stdout JSON past
+    `MaxResultBytes` (`4 MiB`), telemetry is dropped first with a bounded
+    canonical `WARN` on `stderr` so facts survive.
+- **Spans:** Real bracketed spans `ocr.claim` -> `ocr.scan` and
+  `ocr.extract` -> `ocr.recognize`, parented to the extracted host W3C trace
+  context and marked `codes.Error` on failure and grant-denial paths.
+- **Logs (`stderr` only):** Canonical JSON via `telemetrycontract` carrying
+  `trace_id`/`span_id` and closed-set `reason`/`outcome` codes. `stdout` is
+  strictly the single JSON `collector.Result`. Raw file paths, document text,
+  hostile request inputs, and OTLP credentials are never written to `stderr`,
+  `stdout`, metrics, or spans.
+
+See `docs/reference/telemetry.md` for the full metric, span, and safety
+contract.
 
 ## Gotchas / invariants
 
@@ -144,4 +175,5 @@ Digests accept an optional `sha256:` prefix. Caps come from the pinned
 ## Related docs
 
 - Repository overview: `README.md`.
+- Telemetry reference: `docs/reference/telemetry.md`.
 - OCR extraction contract: `internal/ocr/README.md` and `internal/ocr/tesseract/README.md`.

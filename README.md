@@ -17,9 +17,11 @@ Supported CLI modes of `cmd/collector-document-import`:
 - `seed --dest <dir> --image-ref <repo@sha256:64hex>` — copy the caller
   binary, stamp the platform's digest-pinned image reference into
   `manifest.yaml`, and materialize the pinned Tesseract engine payload
-- `--sdk-stdio` — serve one `collector-sdk/v1alpha1` claim over stdin/stdout,
-  enforcing fail-closed read-only producer-grant checks against
-  `$ESHU_COMPONENT_HOME/registry.json` before and after extraction
+- `--sdk-stdio` — serve one `collector-sdk/v1alpha1` claim over stdin/stdout
+  with canonical OpenTelemetry (`eshu-sdk/otel`), live `eshu_dp_ocr_*`
+  `Result.Telemetry` relay, W3C trace propagation, and fail-closed read-only
+  producer-grant checks against `$ESHU_COMPONENT_HOME/registry.json` before
+  and after extraction
 
 ## Layout
 
@@ -41,16 +43,18 @@ Supported CLI modes of `cmd/collector-document-import`:
 - `docker/satellites/ocr/Dockerfile` — OCR satellite runtime Dockerfile
 - `specs/satellite-pins/ocr.{amd64,arm64}.json` — per-arch binary, library
   set, and traineddata SHA-256 pins
+- `docs/reference/telemetry.md` — canonical OpenTelemetry bootstrap,
+  `eshu_dp_ocr_*` metrics, spans, logs, and privacy guarantees
+- `CONTRIBUTING.md` — development workflow, CI parity, and repository gates
 - `scripts/` — `prove-ocr-sandbox.sh`, `eval-ocr-wer.sh`,
   `verify-apk-floors.sh`, and `ocr-sandbox/Dockerfile`
 
 ## Verification
 
 ```bash
-CGO_ENABLED=0 go vet ./...
-CGO_ENABLED=0 go build ./...
-go test -race -count=1 ./...
-bash scripts/verify-apk-floors.sh --dockerfile Dockerfile
-bash scripts/verify-apk-floors.sh --dockerfile docker/satellites/ocr/Dockerfile
+make ci
 bash scripts/prove-ocr-sandbox.sh
 ```
+
+See [docs/reference/telemetry.md](docs/reference/telemetry.md) for telemetry
+signals and [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidelines.

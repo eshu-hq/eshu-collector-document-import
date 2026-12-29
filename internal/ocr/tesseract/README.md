@@ -83,7 +83,12 @@ design record for details.
 | Counter | `eshu_dp_ocr_extractions_total` (`status`) |
 | Counter | `eshu_dp_ocr_redacted_regions_total` |
 | Spans | `ocr.extract`, `ocr.recognize` |
-| Logs | `ocr recognition finished` (debug), `ocr recognition failed` (warn), `ocr extraction finished` |
+| Logs | `ocr recognition finished` (debug), `ocr recognition failed` (warn, closed `failure_class` only — never raw `error`), `ocr extraction finished` |
+
+All metric labels and span attributes (`outcome`, `status`, `ocr.format`,
+`failure_class`) pass through strict closed-set allowlists. Both histograms
+declare explicit bucket boundaries (seconds for recognition duration, bytes for
+peak RSS).
 
 Peak RSS comes from `/proc/<pid>/status` VmHWM, not rusage. Go spawns
 children with `CLONE_VFORK|CLONE_VM`, and execve folds the parent's RSS
@@ -118,9 +123,6 @@ measured clean WER 0.47 on arm64, base64 glyphs misread at this size) and
 every level must withhold the canary (a misread canary is still redacted,
 or the whole image is withheld, or the run fails); degraded-level WER is
 report-only until the band is ratified from 3 enforcement-host runs.
-Measured rows land in `testdata/accuracy/ocr-media-wer-baseline.json` via
-`scripts/refresh-ocr-media-wer-baseline.sh`, which updates measured fields
-only — thresholds are separate reviewed edits.
 
 ## Gotchas / invariants
 
@@ -138,7 +140,8 @@ only — thresholds are separate reviewed edits.
   `form-columns.png` sandbox fixtures prove it through this engine.
 - Image preflight in `preflight/picture` still reports WebP as an
   unsupported codec, so `Engine.Extract` skips WebP even though
-  `Engine.Recognize` reads it. Enabling WebP extraction is.
+  `Engine.Recognize` reads it. Enabling WebP extraction is deferred until
+  `preflight/picture` admits WebP.
 - `MaxAddressSpaceBytes` is best effort: the limit lands just after exec and
   binfmt emulation applies it to qemu. The sandbox cgroup is the real
   memory ceiling.

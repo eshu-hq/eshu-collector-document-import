@@ -7,7 +7,7 @@
 // operator enables it with a pinned tesseract backend.
 //
 // The same binary serves the document-import satellite activation through two
-// pre-telemetry branches. The seed branch
+// runtime branches. The seed branch
 // (`collector seed --dest <dir> --image-ref <repo@sha256:…>`) copies the
 // caller, the installed manifest, and the pinned tesseract engine payload
 // into the activation destination, stamping the digest-pinned seed image
@@ -17,13 +17,15 @@
 // during a streaming copy, plus a pin manifest (pin-manifest.yaml) and the
 // musl loader path file (lib-path); any failure removes the destination so
 // no partial payload survives. The stdio branch (`--sdk-stdio`) serves one
-// host claim from stdin: it runs the existing startup verification and the
-// untouched drain over the activation artifact dir, then commits the
-// drained envelopes into the SDK result only when the activation's live
-// producer grants authorize every emitted kind, acking complete, unchanged,
-// or a terminal grant denial. The claim path serves the embedded manifest,
-// so it needs no /manifest.yaml file beside the binary; /manifest.yaml
-// stays only as the seed source inside the seed image. The durable commit
-// stays host-side; this binary never touches the database on either
-// satellite branch.
+// host claim from stdin: it bootstraps canonical OpenTelemetry through
+// `github.com/eshu-hq/eshu-sdk/otel.BootstrapCollector`, runs startup
+// verification and the OCR drain with live metrics, spans, and canonical
+// stderr JSON logs, relays `eshu_dp_ocr_*` metric deltas in
+// `collector.Result.Telemetry`, and commits the drained envelopes into the
+// SDK result only when the activation's live producer grants authorize every
+// emitted kind, acking complete, unchanged, or a terminal grant denial. The
+// claim path serves the embedded manifest, so it needs no /manifest.yaml file
+// beside the binary; /manifest.yaml stays only as the seed source inside the
+// seed image. The durable commit stays host-side; this binary never touches
+// the database on either satellite branch.
 package main

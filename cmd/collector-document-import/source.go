@@ -102,6 +102,7 @@ type dirSource struct {
 	dir       string
 	options   sourceOptions
 	artifacts []artifact
+	scan      scanReport
 	index     int
 	logger    *slog.Logger
 }
@@ -112,6 +113,13 @@ var _ generationSource = (*dirSource)(nil)
 // newDirSource scans the artifact directory and fails closed when it cannot
 // be listed. An empty directory drains to zero generations without an error.
 func newDirSource(dir string, options sourceOptions, logger *slog.Logger) (*dirSource, error) {
+	return newDirSourceContext(context.Background(), dir, options, logger)
+}
+
+// newDirSourceContext scans the artifact directory with ctx attached to
+// structured logs. Raw directory paths are never logged so operator stderr
+// remains free of filesystem paths.
+func newDirSourceContext(ctx context.Context, dir string, options sourceOptions, logger *slog.Logger) (*dirSource, error) {
 	if options.engine == nil {
 		return nil, fmt.Errorf("document import source requires an OCR extractor")
 	}
@@ -122,15 +130,14 @@ func newDirSource(dir string, options sourceOptions, logger *slog.Logger) (*dirS
 	if logger == nil {
 		logger = slog.Default()
 	}
-	logger.Info("document import artifacts scanned",
-		"artifact_dir", dir,
+	logger.InfoContext(ctx, "document import artifacts scanned",
 		"artifacts", len(report.artifacts),
 		"skipped_irregular", report.skippedIrregular,
 		"skipped_oversize", report.skippedOversize,
 		"skipped_duplicate", report.skippedDuplicate,
 		"skipped_over_cap", report.skippedOverCap,
 	)
-	return &dirSource{dir: dir, options: options, artifacts: report.artifacts, logger: logger}, nil
+	return &dirSource{dir: dir, options: options, artifacts: report.artifacts, scan: report, logger: logger}, nil
 }
 
 // scanArtifactDir lists regular files in sorted order, hashing each accepted
@@ -360,7 +367,7 @@ func drainOnce(
 		generations++
 		envelopes += count
 		if id := strings.TrimSpace(collected.Generation.GenerationID); id != "" {
-			logger.Info("document import generation committed",
+			logger.InfoContext(ctx, "document import generation committed",
 				"generation_id", id,
 				"scope_id", collected.Scope.ScopeID,
 				"envelopes", count,

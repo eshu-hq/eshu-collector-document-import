@@ -130,8 +130,8 @@ func TestRepoManifestSeedContract(t *testing.T) {
 	if phases := manifest.Spec.ConsumerContracts.Reducer.Phases; len(phases) != 1 || phases[0] != "documentation_materialization" {
 		t.Fatalf("manifest reducer phases = %q, want [documentation_materialization]", phases)
 	}
-	if manifest.Spec.Telemetry.MetricsPrefix == "" {
-		t.Fatal("manifest telemetry metricsPrefix is empty")
+	if manifest.Spec.Telemetry.MetricsPrefix != "eshu_dp_ocr_" {
+		t.Fatalf("manifest telemetry metricsPrefix = %q, want %q", manifest.Spec.Telemetry.MetricsPrefix, "eshu_dp_ocr_")
 	}
 }
 

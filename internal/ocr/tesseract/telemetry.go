@@ -45,10 +45,7 @@ func (e *Engine) Extract(ctx context.Context, req ocr.Request) (ocr.Result, erro
 	req.Engine = e
 	result, err := ocr.Extract(ctx, req)
 
-	status := result.Document.SourceMetadata["ocr_status"]
-	if err != nil && status != statusSkipped {
-		status = statusFailed
-	}
+	status := canonicalExtractionStatus(result.Document.SourceMetadata["ocr_status"], err)
 	redacted := 0
 	for _, section := range result.Sections {
 		if section.SourceMetadata["redacted"] == "true" {
@@ -91,6 +88,61 @@ func (e *Engine) Extract(ctx context.Context, req ocr.Request) (ocr.Result, erro
 	return result, err
 }
 
+// canonicalExtractionStatus enforces the closed allowlist for extraction
+// status labels and span attributes.
+func canonicalExtractionStatus(raw string, err error) string {
+	switch raw {
+	case statusCompleted:
+		if err != nil {
+			return statusFailed
+		}
+		return statusCompleted
+	case statusNoText:
+		if err != nil {
+			return statusFailed
+		}
+		return statusNoText
+	case statusSkipped:
+		return statusSkipped
+	default:
+		return statusFailed
+	}
+}
+
+// canonicalOutcome enforces the closed allowlist for recognition outcome
+// labels, span attributes, and log failure classes.
+func canonicalOutcome(outcome Outcome) Outcome {
+	switch outcome {
+	case OutcomeSuccess,
+		OutcomeNoText,
+		OutcomeInputRejected,
+		OutcomeTimeout,
+		OutcomeCanceled,
+		OutcomeOutputOversize,
+		OutcomeExecFailed,
+		OutcomeParseFailed,
+		OutcomeSignaled,
+		OutcomeRegionCapExceeded,
+		OutcomeDigestMismatch,
+		OutcomeConfigInvalid,
+		OutcomeInternal:
+		return outcome
+	default:
+		return OutcomeInternal
+	}
+}
+
+// canonicalFormat enforces the closed allowlist for image format span
+// attributes and log fields.
+func canonicalFormat(format string) string {
+	switch format {
+	case "png", "jpeg", "gif", formatWebP:
+		return format
+	default:
+		return "unknown"
+	}
+}
+
 // failureClassPreflight labels an Extract error that came from image
 // preflight rather than from this engine, such as a canceled context.
 const failureClassPreflight = "preflight_error"
@@ -101,7 +153,7 @@ const failureClassPreflight = "preflight_error"
 func extractFailureClass(err error) string {
 	var classified *Error
 	if errors.As(err, &classified) {
-		return string(classified.Outcome)
+		return string(canonicalOutcome(classified.Outcome))
 	}
 	return failureClassPreflight
 }
@@ -120,8 +172,9 @@ func (e *Engine) startRecognizeSpan(ctx context.Context, img ocr.Image) (context
 }
 
 // recordRecognition emits the per-run metrics, span attributes, and one log
-// line. Every value is bounded: outcome, format, sizes, counts, and the
-// classified error, whose text never includes subprocess output.
+// line. Every value is bounded through a closed allowlist: outcome, format,
+// sizes, and counts; raw errors and subprocess output never reach logs or
+// spans.
 func (e *Engine) recordRecognition(
 	ctx context.Context,
 	span trace.Span,
@@ -130,9 +183,11 @@ func (e *Engine) recordRecognition(
 	elapsed time.Duration,
 	err error,
 ) {
+	outcome = canonicalOutcome(outcome)
+	format := canonicalFormat(stats.format)
 	span.SetAttributes(
 		attribute.String(telemetrycontract.MetricDimensionOutcome, string(outcome)),
-		attribute.String("ocr.format", stats.format),
+		attribute.String("ocr.format", format),
 		attribute.Int64("ocr.pixels", stats.pixels),
 		attribute.Bool("ocr.process_started", stats.started),
 		attribute.Int64("ocr.peak_rss_bytes", stats.peakRSS),
@@ -161,7 +216,7 @@ func (e *Engine) recordRecognition(
 	}
 	attrs := []slog.Attr{
 		slog.String(telemetrycontract.LogKeyOutcome, string(outcome)),
-		slog.String("format", stats.format),
+		slog.String("format", format),
 		slog.Int("input_bytes", stats.inputBytes),
 		slog.Int64("pixels", stats.pixels),
 		slog.Int64("peak_rss_bytes", stats.peakRSS),
@@ -171,7 +226,6 @@ func (e *Engine) recordRecognition(
 	if err != nil {
 		attrs = append(attrs,
 			slog.String(telemetrycontract.LogKeyFailureClass, string(outcome)),
-			slog.String("error", err.Error()),
 		)
 		logger.LogAttrs(ctx, slog.LevelWarn, "ocr recognition failed", attrs...)
 		return
