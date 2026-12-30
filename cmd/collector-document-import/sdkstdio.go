@@ -415,7 +415,7 @@ func runSDKStdioCommand(ctx context.Context, args []string, stdin io.Reader, std
 
 // sdkFactFromEnvelope projects one documentation envelope onto its collector
 // SDK wire shape. Host-owned fields (FactID, CollectorKind, FencingToken)
-// never cross the wire.
+// never cross the wire. The returned fact shares the envelope payload map.
 func sdkFactFromEnvelope(envelope docfacts.Envelope) (sdkcollector.Fact, error) {
 	confidence, err := sdkConfidence(envelope.SourceConfidence)
 	if err != nil {
