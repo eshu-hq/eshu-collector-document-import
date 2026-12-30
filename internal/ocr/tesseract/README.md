@@ -36,8 +36,8 @@ See `doc.go` for the godoc contract.
 
 ## Bounds
 
-Defaults follow the Image/OCR column of design 1737 section 6. Callers may
-lower them.
+The defaults below are the reviewed limits for image OCR. Callers may lower
+them; raising one needs a design review.
 
 | Field | Default | Enforced |
 |---|---|---|

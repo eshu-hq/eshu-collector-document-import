@@ -169,6 +169,9 @@ type limitedWriter struct {
 	limit int
 }
 
+// Write implements io.Writer. It appends p to the buffer until limit bytes
+// are held and silently drops the rest. It always reports len(p) and a nil
+// error, so a producer that writes past the limit never fails or blocks.
 func (w *limitedWriter) Write(p []byte) (int, error) {
 	if room := w.limit - w.buf.Len(); room > 0 {
 		w.buf.Write(p[:min(room, len(p))])

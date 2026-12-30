@@ -1,4 +1,4 @@
-# Document-import satellite caller component package (#8879 Event-B).
+# Document-import satellite caller component package.
 #
 # Identity is pinned: the worker activation's producer grants must name
 # metadata.id/metadata.version, or host admission refuses the install. The
@@ -13,13 +13,12 @@
 # facts project graph truth; source_evidence_only would be a lie here.
 #
 # Pin-fill protocol: each artifacts[].image is the content digest of the
-# seed image the root Dockerfile builds for that platform (see
-# cmd/collector-document-import/image-provenance.md). An all-zeros
-# value below is the pre-pin placeholder the image build COPYs: the
-# in-image /manifest.yaml copy keeps the pre-pin bytes by construction
-# (the image cannot contain its own digest), and only the repository file
-# and the copies `collector seed` stamps carry the authoritative pin. Do
-# NOT rebuild after the pin fill: a rebuild voids the recorded digest.
+# seed image built for that platform (see "Seed image
+# pins" in cmd/collector-document-import/README.md). The image build COPYs
+# this file, so the in-image /manifest.yaml keeps the bytes from before the
+# pin fill (an image cannot contain its own digest). Only the repository
+# file and the copies `collector seed` stamps carry the authoritative pin.
+# Do NOT rebuild after the pin fill: a rebuild voids the recorded digest.
 apiVersion: eshu.dev/v1alpha1
 kind: ComponentPackage
 metadata:
@@ -36,9 +35,9 @@ spec:
     sdkProtocol: collector-sdk/v1alpha1
     adapter: process
   artifacts:
-    # Local-proof content digests from the integration `docker build` of
-    # the seed Dockerfile (2026-11-06, both gates PASS per arch). Promotion
-    # re-pins these entries to the pushed digests.
+    # Content digests of the seed images published on 2026-12-25 from the
+    # current specs/satellite-pins records (all in-image gates PASS per
+    # arch). A release that rebuilds the seed re-pins these entries.
     - platform: linux/amd64
       image: ghcr.io/eshu-hq/eshu-collector-document-import@sha256:1f5c4b85319aad295045b5fefe7a22f996716a07bbf387d1160b22d24e00e1d6
     - platform: linux/arm64

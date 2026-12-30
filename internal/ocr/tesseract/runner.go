@@ -46,6 +46,10 @@ type cappedBuffer struct {
 	cancel   context.CancelFunc
 }
 
+// Write implements io.Writer and is safe for concurrent use. It counts every
+// byte, keeps p only when keep is set, and once the running total passes
+// limit it records the overflow, cancels the run once, and returns an error
+// for this and every later write.
 func (b *cappedBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

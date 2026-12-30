@@ -83,8 +83,8 @@ in `labelValueRegions` in `sanitize.go`.
 Any region with a label from `labelFamilies` in `label_markers.go` opens a value
 window, not only one shaped like a label. The words around a marker are the
 least reliable part of OCR text, and each shape rule tried here left a hole:
-`(Password)`, `Password required`, `Password: I`. The STT twin in
-`document/media` uses the same rule with its own list. An
+`(Password)`, `Password required`, `Password: I`. The speech-to-text
+redaction in the media-import collector uses the same rule with its own list. An
 email, URL, path, or ticket redacts its own region. If its text has no marker
 word, it opens no window: it is a value, not a word that introduces one. A
 pattern region that also holds a marker word, such as
@@ -132,8 +132,8 @@ a suffix on every marker. Source names themselves (document IDs, source URIs,
 record IDs) keep the narrow `identityMarkers` list only, so a file called
 `token-rotation.png` keeps its name.
 
-The STT twin in `document/media` has its own rule, kept as a
-second tested copy and not a shared package. The folds differ by input: OCR
+The speech-to-text redaction in the media-import collector has its own rule,
+kept as a second tested copy and not a shared package. The folds differ by input: OCR
 reads digits and symbols in place of letters and camel case, and speech engines
 write neither, so STT folds NFKD, combining marks, format characters, a
 bounded Cyrillic and Greek homoglyph table, and separators (space, `-`, `_`,
@@ -202,8 +202,7 @@ a token can wrap across lines, and tesseract returns one region per line, so the
 window of 2 left the rest in clear. `extendSecretRuns` in `secret_runs.go` runs
 after the window and row passes and only turns a region from kept to withheld,
 through four clauses: chain, tail, symbol, and seed. The rule, its thresholds,
-its limits, and its measured cost are in [SECRET_RUNS.md](SECRET_RUNS.md). The
-decision is.
+its limits, and its measured cost are in [SECRET_RUNS.md](SECRET_RUNS.md).
 
 The tradeoff is deliberate. Up to 2 ordinary lines after any marker region are
 hidden, including after a line that already holds its value, such as
@@ -256,29 +255,23 @@ Limits:
   residuals until the OCR path's image classes show which table shape needs
   them.
 
-Proof: `TestContainsMarkerWordMatchesEveryLabelForm`,
-`TestContainsMarkerWordLeavesOrdinaryTextAlone`,
-`TestContainsMarkerWordBoundaries`,
-`TestExtractRedactsTheValueAfterEveryLabelFamilyStacked`,
-`TestExtractRedactsTheValueAfterEveryLabelFamilyInAColumn`,
-`TestExtractRedactsALabelWithItsValueOnOneLine`,
-`TestExtractKeepsOrdinaryTextThatHoldsNoLabel`,
-`TestSourceIdentityKeepsTheNarrowMarkerList`,
-`TestExtractRedactsValuesThatFollowALabelInReadingOrder`,
-`TestExtractRedactsValueInTheColumnBesideALabel`,
-`TestExtractFollowsEngineRegionOrder`,
-`TestExtractRowClauseHandlesInvalidAndTiedGeometry`,
-`TestExtractLabelValueRedactionStaysTruthful`,
-`TestExtractWithholdsASecretThatSpansManyLines`,
-`TestExtractContinuesASecretRunPastTheWindow`,
-`TestExtractContinuesAColumnValueThatWrapsBelowItsRow`,
-`TestExtractRedactsCellsBelowATableHeader`,
-`TestExtractTableColumnLimits`, `TestExtractTableColumnTies`,
-`TestExtractTableColumnNeedsALeftNeighbor`,
-`TestExtractTableColumnFeedsNoSecretRun`,
-`TestSecretTokenShapes`, `TestExtendSecretRunsIsLinear`, and the
-`form-stacked.png`, `form-columns.png`, and `key-body.png` fixtures in
-`TestSandboxRealTesseract`.
+Proof: the package tests cover each part of this rule.
+
+- Marker matching: every label form matches, ordinary text and word
+  boundaries do not, and source identity keeps the narrower marker list
+  (`marker_words_test.go`).
+- The value window: values that follow a label in engine reading order,
+  stacked or in a column, or on the same line as the label are withheld, the
+  section stays truthful about what it withheld, and text with no label is
+  kept (`extract_label_value_test.go`, `extract_markers_test.go`).
+- Rows and columns: the value beside a label, invalid and tied geometry, and
+  table-header columns with their limits and ties (`extract_row_test.go`,
+  `extract_column_test.go`).
+- Secret runs: multi-line secrets, runs past the window, wrapped column
+  values, token shapes, and a linear-time bound (`extract_multiline_test.go`,
+  `secret_runs_test.go`).
+- Live engine: the `form-stacked.png`, `form-columns.png`, and `key-body.png`
+  fixtures in `TestSandboxRealTesseract`.
 
 Marker-list benchmark: the same two benchmarks on 500 regions,
 before (origin/main) and after test binaries run in turn at `-benchtime=2000x`,

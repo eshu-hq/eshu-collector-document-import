@@ -274,7 +274,7 @@ func TestParseSeedArgs(t *testing.T) {
 // seedBuildFrozenManifest writes the /manifest.yaml content a seed image
 // built before a repin carries: both slots name the pre-repin images. The
 // digests below are the ba038ecaf2 build-frozen values the :seed-ba038ecaf2
-// images embedded before the #10329 repin moved the registry pins.
+// images embedded before a later repin moved the registry pins.
 func seedBuildFrozenManifest(t *testing.T, path string) string {
 	t.Helper()
 	raw := `apiVersion: eshu.dev/v1alpha1
@@ -323,7 +323,7 @@ spec:
 	return path
 }
 
-// TestSeedStampedManifestPassesHostAdmission replays the QA #9877 rollout
+// TestSeedStampedManifestPassesHostAdmission replays a QA rollout
 // at the seed/admission seam: the seed stamps the deploy-time --image-ref
 // (the current registry pin, as the chart passes it) into the runner's own
 // slot of a build-frozen pre-repin manifest, leaving the sibling slot

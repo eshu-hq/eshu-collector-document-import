@@ -113,7 +113,7 @@ func TestExtractContinuesASecretRunPastTheWindow(t *testing.T) {
 			want:    []string{"Release checklist", seedLine[:20] + " " + seedLine[20:], runLine, "Rollback steps"},
 		},
 		{
-			name: "a body cropped from its label with a misread outside the seed set in every line stays, a documented limit (#9799)",
+			name: "a body cropped from its label with a misread outside the seed set in every line stays, a documented limit",
 			regions: stackedRegions("Release checklist", seedLine[:20]+"@"+seedLine[20:], seedLine[:25]+"@"+seedLine[25:],
 				seedLine[:30]+"@"+seedLine[30:], "Rollback steps"),
 			want: []string{
@@ -222,7 +222,7 @@ func TestSecretTokenShapes(t *testing.T) {
 		{name: "one stray space in a seed", text: seedLine[:20] + " " + seedLine[20:], run: true},
 		{name: "three spaces in a seed", text: seedLine[:10] + " " + seedLine[10:20] + " " + seedLine[20:30] + " " + seedLine[30:]},
 		{name: "40 characters of all three classes", text: seedLine, run: true, seed: true},
-		{name: "a 40 character assignment is a seed, the accepted cost (#9799)", text: "ESHU_DR_COMPOSE_PROJECT=eshu-pr6634-final-rebuild", run: true, seed: true},
+		{name: "a 40 character assignment is a seed, the accepted cost", text: "ESHU_DR_COMPOSE_PROJECT=eshu-dr-staging2-rebuild", run: true, seed: true},
 		{name: "39 characters", text: seedLine[:39], run: true},
 		{name: "a dot inside, as in a JWT", text: seedLine[:16] + "." + seedLine[17:], run: true, seed: true},
 		{name: "a hyphen inside, as in base64url", text: seedLine[:16] + "-" + seedLine[17:], run: true, seed: true},
@@ -234,12 +234,12 @@ func TestSecretTokenShapes(t *testing.T) {
 		{name: "40 characters without a capital", text: strings.ToLower(seedLine), run: true},
 		{name: "40 characters without a lowercase letter", text: strings.ToUpper(seedLine), run: true},
 		{name: "40 characters with a character outside the set", text: seedLine[:39] + "!", run: true},
-		{name: "a mixed case java path is a seed, the accepted cost class (#9799)", text: "src/main/java/com/example/Service2Impl.java", run: true, seed: true},
-		{name: "a mixed case URL path is a seed, the accepted cost class (#9799)", text: "github.com/Eshu-hq/eshu/blob/main/go/internal/collector/x2.go", run: true, seed: true},
-		{name: "a mixed case test name is a seed, the accepted cost class (#9799)", text: "TestSandboxRealTesseract_arm64_LinuxBuild", run: true, seed: true},
-		{name: "a long path has no capital", text: "docs/internal/design/9799-ocr-multiline.md", run: true},
+		{name: "a mixed case java path is a seed, the accepted cost class", text: "src/main/java/com/example/Service2Impl.java", run: true, seed: true},
+		{name: "a mixed case URL path is a seed, the accepted cost class", text: "github.com/Eshu-hq/eshu/blob/main/go/internal/collector/x2.go", run: true, seed: true},
+		{name: "a mixed case test name is a seed, the accepted cost class", text: "TestSandboxRealTesseract_arm64_LinuxBuild", run: true, seed: true},
+		{name: "a long path has no capital", text: "docs/internal/design/2026-ocr-multiline.md", run: true},
 		{name: "a hex digest has no capital", text: strings.Repeat("0f9bba8d", 8), run: true},
-		{name: "an upper case variable has no lowercase letter", text: "ESHU_DR_COMPOSE_PROJECT_9799_REBUILD_PROOF", run: true},
+		{name: "an upper case variable has no lowercase letter", text: "ESHU_DR_COMPOSE_PROJECT_2026_REBUILD_PROOF", run: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

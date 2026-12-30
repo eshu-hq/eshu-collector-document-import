@@ -180,7 +180,7 @@ func liveForm(t *testing.T, engine *Engine, fixtures string, form liveFormFixtur
 }
 
 // assertLiveExtract pins the extraction result per format. All four fixtures
-// (#9780: WebP included) must yield one section per fixture line with both
+// (WebP included) must yield one section per fixture line with both
 // canary lines redacted.
 func assertLiveExtract(t *testing.T, name string, evidence liveEvidence) {
 	t.Helper()

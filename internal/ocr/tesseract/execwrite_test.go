@@ -38,7 +38,7 @@ func writeExecutableFile(path string, body []byte) error {
 // written by writeExecutable never fails with ETXTBSY while other goroutines
 // fork. A fork between the write open and its close hands the child a copy of
 // the write descriptor until the child execs, so a racing exec of the written
-// file reports "text file busy" (golang/go#22315).
+// file reports "text file busy" (https://go.dev/issue/22315).
 func TestWriteExecutableSurvivesConcurrentForks(t *testing.T) {
 	t.Parallel()
 	fx := newFixture(t)

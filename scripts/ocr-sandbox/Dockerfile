@@ -1,4 +1,4 @@
-# OCR sandbox proof image (#9728). Not a product image: the runtime image in
+# OCR sandbox proof image. Not a product image: the runtime image in
 # the repository-root Dockerfile does not ship tesseract.
 #
 # Stage "fixtures" renders the proof images. Stage "proof" holds only the
@@ -26,7 +26,7 @@ RUN mkdir /fixtures && cd /fixtures \
     && magick base.png -strip fixture.gif \
     && magick base.png -strip -define webp:lossless=true fixture.webp \
     && rm base.png
-# Two form layouts for the label and value rule in ocr.Extract (#9782). In
+# Two form layouts for the label and value rule in ocr.Extract. In
 # form-stacked.png the value is on the line below its label. In
 # form-columns.png tesseract reads each column as a block, so the value lands
 # five regions after its label, past the reading-order window, on the same
@@ -56,8 +56,8 @@ RUN cd /fixtures \
         -annotate +640+180 "useast" \
         -strip form-columns.png
 
-# A PEM private key whose body runs far past the two-region label window
-# (#9799). Tesseract reads one region per line, so the body is nine regions
+# A PEM private key whose body runs far past the two-region label window.
+# Tesseract reads one region per line, so the body is nine regions
 # after the armor line. Keep it in sync with liveKeyBody in
 # sandbox_proof_test.go.
 RUN cd /fixtures \
@@ -81,7 +81,7 @@ RUN cd /fixtures \
         -annotate +20+480 "Ask the platform team for access" \
         -strip key-body.png
 
-# Ground-truth transcripts for the WER eval (#10073). The eval test
+# Ground-truth transcripts for the WER eval. The eval test
 # (wer_eval_test.go) reads <base>.txt as the reference for
 # <base>[-light|-medium|-heavy].png. Keep every line in sync with the
 # -annotate strings above; the eval script diffs them against this recipe.
@@ -116,7 +116,7 @@ RUN cd /fixtures \
         "Ask the platform team for access" \
         > key-body.txt
 
-# Deterministic degradation ladder (#10073) over the basic, form-stacked,
+# Deterministic degradation ladder over the basic, form-stacked,
 # and key-body layouts. form-columns is a layout probe, not accuracy
 # material, so it has no ladder. light = JPEG q60 recompress + 1-degree
 # skew; medium = + seeded Gaussian noise + downscale/upscale round-trip;
@@ -142,7 +142,7 @@ FROM ${ESHU_ALPINE_IMAGE} AS proof
 # leaves the index. The per-arch digests in scripts/prove-ocr-sandbox.sh are the
 # fail-closed backstop. Keep these in step with those digests. The busybox
 # set is not an ldd owner; it is pinned because the base ships it at r14
-# and CVE-2026-140044 needs r15 (#12080), the same upgrade shape as the
+# and CVE-2026-140044 needs r15, the same upgrade shape as the
 # musl and zlib pins, so it fails closed when r15 leaves the index.
 RUN apk add --no-cache \
         "tesseract-ocr=5.5.0-r0" "tesseract-ocr-data-eng=5.5.0-r0" \

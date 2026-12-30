@@ -17,7 +17,7 @@ import (
 // EngineName identifies this backend in OCR region and section metadata.
 const EngineName = "tesseract"
 
-// Defaults follow the Image/OCR column of design 1737 section 6: 25 MiB
+// Defaults are the reviewed limits for image OCR: 25 MiB
 // source bytes, 128 MiB decoded bytes, 50 megapixels, 30 s wall time, and 500
 // regions. A caller may lower any cap; raising one needs a design update.
 const (
