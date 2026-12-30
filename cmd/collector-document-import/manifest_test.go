@@ -9,9 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eshu-hq/eshu-sdk/collector/componentgrant"
 	"gopkg.in/yaml.v3"
-
-	"github.com/eshu-hq/eshu-collector-document-import/internal/componentgrant"
 )
 
 // loadRepoManifest reads the checked-in seed manifest under test.
@@ -141,10 +140,11 @@ func TestRepoManifestGrantGating(t *testing.T) {
 	t.Parallel()
 
 	manifest := loadRepoManifest(t)
-	if err := manifest.ValidateWithGrants(repoManifestGrants()); err != nil {
+	governed := componentgrant.DocumentationGovernedKinds()
+	if err := manifest.ValidateWithGrants(repoManifestGrants(), governed); err != nil {
 		t.Fatalf("manifest with live grants: %v", err)
 	}
-	if err := manifest.ValidateWithGrants(nil); err == nil {
+	if err := manifest.ValidateWithGrants(nil, governed); err == nil {
 		t.Fatal("manifest without grants: got nil error, want the core-owned denial")
 	}
 }

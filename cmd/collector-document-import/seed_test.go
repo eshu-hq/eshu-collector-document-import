@@ -9,9 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/eshu-hq/eshu-sdk/collector/componentgrant"
 	"gopkg.in/yaml.v3"
-
-	"github.com/eshu-hq/eshu-collector-document-import/internal/componentgrant"
 )
 
 // seedTestManifest writes a minimal document-import ComponentPackage with a
@@ -378,7 +377,7 @@ func TestSeedStampedManifestPassesHostAdmission(t *testing.T) {
 	if matched != 1 {
 		t.Fatalf("matched %d artifacts for %q, want exactly 1", matched, platform)
 	}
-	if err := stamped.ValidateWithGrants(repoManifestGrants()); err != nil {
+	if err := stamped.ValidateWithGrants(repoManifestGrants(), componentgrant.DocumentationGovernedKinds()); err != nil {
 		t.Fatalf("stamped manifest fails grant validation: %v", err)
 	}
 }

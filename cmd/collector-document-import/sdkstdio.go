@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -14,7 +15,9 @@ import (
 	"time"
 
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/componentgrant"
 	sdkstdio "github.com/eshu-hq/eshu-sdk/collector/stdio"
+	"github.com/eshu-hq/eshu-sdk/factschema/docfacts"
 	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	"github.com/eshu-hq/eshu-sdk/runtimecontract/buildinfo"
 	"github.com/eshu-hq/eshu-sdk/runtimecontract/scope"
@@ -23,8 +26,6 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/eshu-hq/eshu-collector-document-import/internal/componentgrant"
-	"github.com/eshu-hq/eshu-collector-document-import/internal/docfacts"
 	"github.com/eshu-hq/eshu-collector-document-import/internal/ocr/tesseract"
 )
 
@@ -254,7 +255,8 @@ func serveSDKStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, deps 
 		}
 		return nil
 	}
-	if err := manifest.ValidateWithGrantsAt(grants, now); err != nil {
+	governed := componentgrant.DocumentationGovernedKinds()
+	if err := manifest.ValidateWithGrantsAt(grants, governed, now); err != nil {
 		return denyWithTelemetry()
 	}
 
@@ -302,7 +304,7 @@ func serveSDKStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, deps 
 
 	emitted := make([]sdkcollector.Fact, 0, len(capture.envelopes))
 	for _, envelope := range capture.envelopes {
-		fact, err := docfacts.SDKFactFromEnvelope(envelope)
+		fact, err := sdkFactFromEnvelope(envelope)
 		if err != nil {
 			return failClaim(reasonFactProjectionFailed, nil)
 		}
@@ -316,6 +318,7 @@ func serveSDKStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, deps 
 		fact.SourceRef.GenerationID = request.Claim.GenerationID
 		allowed, _ := componentgrant.EvaluateEmission(
 			grants,
+			governed,
 			manifest.Metadata.ID,
 			manifest.Metadata.Version,
 			fact.Kind,
@@ -408,4 +411,46 @@ func runSDKStdioCommand(ctx context.Context, args []string, stdin io.Reader, std
 		}
 	}
 	return serveSDKStdio(ctx, stdin, stdout, sdkStdioDeps{getenv: os.Getenv, stderr: stderr})
+}
+
+// sdkFactFromEnvelope projects one documentation envelope onto its collector
+// SDK wire shape. Host-owned fields (FactID, CollectorKind, FencingToken)
+// never cross the wire. The returned fact shares the envelope payload map.
+func sdkFactFromEnvelope(envelope docfacts.Envelope) (sdkcollector.Fact, error) {
+	confidence, err := sdkConfidence(envelope.SourceConfidence)
+	if err != nil {
+		return sdkcollector.Fact{}, err
+	}
+	return sdkcollector.Fact{
+		Kind:             envelope.FactKind,
+		SchemaVersion:    envelope.SchemaVersion,
+		StableKey:        envelope.StableFactKey,
+		SourceConfidence: confidence,
+		ObservedAt:       envelope.ObservedAt.UTC(),
+		Tombstone:        envelope.IsTombstone,
+		SourceRef: sdkcollector.SourceRef{
+			SourceSystem: envelope.SourceRef.SourceSystem,
+			ScopeID:      envelope.SourceRef.ScopeID,
+			GenerationID: envelope.SourceRef.GenerationID,
+			FactKey:      envelope.SourceRef.FactKey,
+			URI:          envelope.SourceRef.SourceURI,
+			RecordID:     envelope.SourceRef.SourceRecordID,
+		},
+		Payload: envelope.Payload,
+	}, nil
+}
+
+func sdkConfidence(value docfacts.SourceConfidence) (sdkcollector.SourceConfidence, error) {
+	switch value {
+	case docfacts.SourceConfidenceObserved:
+		return sdkcollector.SourceConfidenceObserved, nil
+	case docfacts.SourceConfidenceReported:
+		return sdkcollector.SourceConfidenceReported, nil
+	case docfacts.SourceConfidenceInferred:
+		return sdkcollector.SourceConfidenceInferred, nil
+	case docfacts.SourceConfidenceDerived:
+		return sdkcollector.SourceConfidenceDerived, nil
+	default:
+		return "", fmt.Errorf("source_confidence %q has no SDK wire value", value)
+	}
 }

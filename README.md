@@ -65,11 +65,8 @@ flowchart LR
   engine and a build-time digest gate (`EXPECT_*` args from
   `specs/satellite-pins/ocr.<arch>.json`)
 - `cmd/collector-document-import/` — CLI entrypoint, seed, `--sdk-stdio`
-  adapter, directory source, and engine payload seeder
-- `internal/docfacts/` — documentation fact envelopes, SDK wire projection,
-  and deterministic `StableID` built on `eshu-sdk/factschema`
-- `internal/componentgrant/` — read-only producer-grant reader and manifest
-  validator mirroring Eshu core grant semantics
+  adapter (including local `docfacts.Envelope` to `collector.Fact` projection),
+  directory source, and engine payload seeder
 - `internal/preflight/picture/` — standard-library image format and dimension
   preflight
 - `internal/ocr/` — source-neutral OCR extraction and secret/PII redaction

@@ -15,9 +15,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/eshu-hq/eshu-collector-document-import/internal/docfacts"
-	"github.com/eshu-hq/eshu-collector-document-import/internal/ocr"
+	"github.com/eshu-hq/eshu-sdk/factschema/docfacts"
 	"github.com/eshu-hq/eshu-sdk/runtimecontract/scope"
+
+	"github.com/eshu-hq/eshu-collector-document-import/internal/ocr"
 )
 
 // fixturePNG is a 1x1 transparent PNG: the smallest input picture.Preflight
