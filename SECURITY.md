@@ -18,10 +18,10 @@ Do not open a public GitHub issue for security problems.
 
 ## Security Expectations for `eshu-collector-document-import`
 
-- Logs (`stderr`), metric labels, and span attributes never carry document or
-  OCR text, file paths, or OTLP endpoints or credentials. `stdout` carries only
-  the single `collector.Result`, whose facts hold the OCR text left after
-  redaction.
+- On the `--sdk-stdio` claim path, logs (`stderr`), metric labels, and span
+  attributes never carry document or OCR text, file paths, or OTLP endpoints or
+  credentials. `stdout` carries only the single `collector.Result`, whose facts
+  hold the OCR text left after redaction.
 - Redaction runs before documentation facts are built and withholds text that
   looks like a password, key, token, or personal data. It is rule-based and
   has documented gaps; see
