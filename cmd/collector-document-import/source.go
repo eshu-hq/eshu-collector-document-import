@@ -16,9 +16,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-document-import/internal/docfacts"
-	"github.com/eshu-hq/eshu-collector-document-import/internal/ocr"
+	"github.com/eshu-hq/eshu-sdk/factschema/docfacts"
 	"github.com/eshu-hq/eshu-sdk/runtimecontract/scope"
+
+	"github.com/eshu-hq/eshu-collector-document-import/internal/ocr"
 )
 
 // collectedGeneration is one scope generation drained from a local directory.

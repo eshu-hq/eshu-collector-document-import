@@ -15,9 +15,10 @@ import (
 	"time"
 
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/componentgrant"
+	"github.com/eshu-hq/eshu-sdk/factschema/docfacts"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/eshu-hq/eshu-collector-document-import/internal/componentgrant"
 	"github.com/eshu-hq/eshu-collector-document-import/internal/ocr"
 	"github.com/eshu-hq/eshu-collector-document-import/internal/ocr/tesseract"
 )
@@ -310,4 +311,52 @@ func TestSDKStdioRejectsBadInput(t *testing.T) {
 			t.Fatal("serveSDKStdio with a disabled collector: got nil error, want the startup verification failure")
 		}
 	})
+}
+
+func TestSDKFactFromEnvelope(t *testing.T) {
+	t.Parallel()
+
+	observedAt := time.Date(2026, time.June, 9, 14, 30, 0, 0, time.FixedZone("UTC+2", 2*3600))
+	for _, tc := range []struct {
+		in   docfacts.SourceConfidence
+		want sdkcollector.SourceConfidence
+	}{
+		{docfacts.SourceConfidenceObserved, sdkcollector.SourceConfidenceObserved},
+		{docfacts.SourceConfidenceReported, sdkcollector.SourceConfidenceReported},
+		{docfacts.SourceConfidenceInferred, sdkcollector.SourceConfidenceInferred},
+		{docfacts.SourceConfidenceDerived, sdkcollector.SourceConfidenceDerived},
+	} {
+		fact, err := sdkFactFromEnvelope(docfacts.Envelope{
+			FactID:           "host-only-fact-id",
+			FactKind:         docfacts.DocumentFactKind,
+			SchemaVersion:    docfacts.FactSchemaVersion,
+			StableFactKey:    "stable-key",
+			SourceConfidence: tc.in,
+			ObservedAt:       observedAt,
+			IsTombstone:      true,
+			SourceRef: docfacts.Ref{
+				SourceSystem:   "document_import",
+				ScopeID:        "scope-1",
+				GenerationID:   "gen-1",
+				FactKey:        "fact-key",
+				SourceURI:      "docs/sample.png",
+				SourceRecordID: "rec-1",
+			},
+			Payload: map[string]any{"document_id": "doc-1"},
+		})
+		if err != nil {
+			t.Fatalf("sdkFactFromEnvelope(%q): %v", tc.in, err)
+		}
+		if fact.SourceConfidence != tc.want || !fact.ObservedAt.Equal(observedAt.UTC()) || fact.ObservedAt.Location() != time.UTC {
+			t.Fatalf("sdkFactFromEnvelope(%q) = %+v", tc.in, fact)
+		}
+		if fact.SourceRef.URI != "docs/sample.png" || fact.SourceRef.RecordID != "rec-1" || !fact.Tombstone {
+			t.Fatalf("sdkFactFromEnvelope(%q) source ref/tombstone mismatch: %+v", tc.in, fact)
+		}
+	}
+	for _, bad := range []docfacts.SourceConfidence{docfacts.SourceConfidenceUnknown, "", "bogus"} {
+		if _, err := sdkFactFromEnvelope(docfacts.Envelope{SourceConfidence: bad}); err == nil {
+			t.Fatalf("sdkFactFromEnvelope(%q): got nil error, want rejection", bad)
+		}
+	}
 }

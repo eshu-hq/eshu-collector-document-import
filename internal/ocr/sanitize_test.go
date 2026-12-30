@@ -9,7 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eshu-hq/eshu-collector-document-import/internal/docfacts"
+	"github.com/eshu-hq/eshu-sdk/factschema/docfacts"
+
 	"github.com/eshu-hq/eshu-collector-document-import/internal/preflight/picture"
 )
 

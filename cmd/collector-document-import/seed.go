@@ -13,9 +13,8 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/eshu-hq/eshu-sdk/collector/componentgrant"
 	"gopkg.in/yaml.v3"
-
-	"github.com/eshu-hq/eshu-collector-document-import/internal/componentgrant"
 )
 
 // Seed identity: the component this caller seeds into a satellite

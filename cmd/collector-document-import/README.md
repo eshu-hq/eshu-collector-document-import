@@ -106,15 +106,14 @@ the `provenSeedImage*` constants in `manifest_test.go` in the same commit.
 
 ## Dependencies
 
-- `internal/ocr` — extraction and redaction; envelopes are projected to SDK facts unchanged.
+- `internal/ocr` — extraction and redaction; envelopes are projected to SDK facts unchanged via the local `sdkFactFromEnvelope` adapter.
 - `internal/ocr/tesseract` — the only engine backend; pinned binary, libraries, and model digest, verified at startup.
 - `internal/preflight/picture` — metadata-only image preflight, reached transitively through `ocr.Extract`.
-- `internal/docfacts` — typed documentation fact payloads, deterministic stable IDs (`eshu-sdk/factschema/identity`), and SDK fact projection.
-- `internal/componentgrant` — read-only fail-closed producer-grant and manifest validation against `$ESHU_COMPONENT_HOME/registry.json`.
-- `eshu-sdk/collector`, `eshu-sdk/factschema`, `eshu-sdk/otel`,
+- `eshu-sdk/collector` (`componentgrant`, `stdio`), `eshu-sdk/factschema` (`docfacts`), `eshu-sdk/otel`,
   `eshu-sdk/runtimecontract/{buildinfo,scope,telemetrycontract}` — wire
-  protocol, schema encoders, canonical OpenTelemetry bootstrap, scope, and
-  build metadata contracts.
+  protocol, read-only fail-closed producer-grant and manifest validation,
+  documentation payloads and deterministic stable IDs, canonical OpenTelemetry
+  bootstrap, scope, and build metadata contracts.
 
 ## Configuration
 

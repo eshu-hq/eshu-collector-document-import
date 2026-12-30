@@ -16,11 +16,11 @@ import (
 	"time"
 
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/componentgrant"
 	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	"gopkg.in/yaml.v3"
 
 	collectordocumentimport "github.com/eshu-hq/eshu-collector-document-import"
-	"github.com/eshu-hq/eshu-collector-document-import/internal/componentgrant"
 )
 
 var (

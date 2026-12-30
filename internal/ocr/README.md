@@ -350,9 +350,10 @@ tesseract run.
 ## Dependencies
 
 The package depends on `internal/preflight/picture` for metadata-only
-image gating, `internal/docfacts` for documentation payload and envelope
-contracts, and `github.com/eshu-hq/eshu-sdk/runtimecontract/scope` for the
-documentation collector kind. It uses only the Go standard library otherwise.
+image gating, `github.com/eshu-hq/eshu-sdk/factschema/docfacts` for
+documentation payload and envelope contracts, and
+`github.com/eshu-hq/eshu-sdk/runtimecontract/scope` for the documentation
+collector kind. It uses only the Go standard library otherwise.
 
 ## Telemetry
 
