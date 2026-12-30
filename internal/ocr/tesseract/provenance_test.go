@@ -118,7 +118,7 @@ func TestRecognizeRejectsDecodedSizeOverCapBeforeExec(t *testing.T) {
 	engine, _ := newTestEngine(t, nil)
 
 	// 6000x6000 is 36 MP, under the 50 MP pixel cap, but 4 bytes per pixel
-	// is 144 MB, over the 128 MiB decoded-bytes cap of design 1737.
+	// is 144 MB, over the 128 MiB DefaultMaxDecodedBytes cap.
 	_, err := engine.Recognize(context.Background(), ocr.Image{Body: pngHeader(6000, 6000)})
 	assertOutcome(t, err, OutcomeInputRejected)
 	if !strings.Contains(err.Error(), "decoded") {
@@ -153,7 +153,7 @@ func TestExtractClassifiesPreflightFailure(t *testing.T) {
 	}
 }
 
-// TestExtractRedactsValueOnLineBelowLabel proves the #9782 rule through the
+// TestExtractRedactsValueOnLineBelowLabel proves the label-below-value rule through the
 // engine: tesseract puts the label and value on separate lines, the regions
 // stay separate, and ocr.Extract withholds the value. The redaction lives in
 // ocr.Extract; this package only observes its result.

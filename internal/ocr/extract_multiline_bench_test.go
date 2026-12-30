@@ -5,7 +5,7 @@ package ocr
 
 import "testing"
 
-// BenchmarkBuildSectionsKeyBody is the worst case for the run scan (#9799): one
+// BenchmarkBuildSectionsKeyBody is the worst case for the run scan: one
 // label, then 499 lines of a PEM body, so every region is withheld and every
 // region is read by the token checks.
 func BenchmarkBuildSectionsKeyBody(b *testing.B) {

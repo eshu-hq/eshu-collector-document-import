@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # eval-ocr-wer.sh — WER / noisy-scan accuracy eval for the tesseract OCR
-# engine (#10073, plan /tmp/eshu-8879-accuracy-eval-plan.md).
+# engine.
 #
 # Thin layer over scripts/prove-ocr-sandbox.sh: it runs the same pinned
 # proof (same Dockerfile, same digests, same --network none sandbox
@@ -15,10 +15,6 @@
 # redacted, canary_leak, wall_seconds}. The clean control must score WER 0
 # and every level must withhold the canary; degraded-level WER is
 # report-only until the band is ratified from 3 baseline runs.
-#
-# Recorded-speech note: this script covers OCR only. The media eval
-# (scripts/eval-media-wer.sh) scores synthetic fixtures until the 10-20
-# utterance recorded corpus lands (BLOCKER on #10073: mic/human session).
 #
 # Usage: scripts/eval-ocr-wer.sh [--platform linux/arm64|linux/amd64]
 set -euo pipefail

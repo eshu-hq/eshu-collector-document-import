@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# prove-ocr-sandbox.sh - sandbox proof for the tesseract OCR engine
-# (#9728, design 1737 section 7.3).
+# prove-ocr-sandbox.sh - sandbox proof for the tesseract OCR engine.
 #
 # Builds the engine test binary (static, CGO off), bakes it with the pinned
 # tesseract 5.5.0 binary, its runtime library set, the pinned
@@ -177,7 +176,7 @@ if bad or not passed:
 '
 printf 'PASS - OCR sandbox proof on %s\n' "${platform}"
 
-# WER eval (#10073). scripts/eval-ocr-wer.sh sets ESHU_WER_EVAL=1: rerun the
+# WER eval. scripts/eval-ocr-wer.sh sets ESHU_WER_EVAL=1: rerun the
 # already-built image under the same sandbox profile with only the eval test
 # selected. The eval test reads the Dockerfile-baked ladder and ground
 # truth, prints OCR_WER_EVIDENCE lines, and fails on a clean-level WER above

@@ -26,7 +26,7 @@ const (
 )
 
 // extendSecretRuns marks the regions of a secret that runs past the label
-// window (#9799): the body of a PEM key and a token wrapped across lines. The
+// window: the body of a PEM key and a token wrapped across lines. The
 // window in labelValueRegions covers a value one or two lines long. A key body
 // is 12 to 50 lines, so a region that follows a withheld region and is shaped
 // like a token joins it, and so does the one after that.
@@ -155,10 +155,9 @@ func isRunToken(text string) bool {
 // set. A mixed case path, URL, or identifier with a digit has all three and is a
 // seed, such as `src/main/java/com/example/Service2Impl.java` or a long test
 // name: it is withheld with the run token before it and the short line after it.
-// That over-redaction fails closed and is the accepted cost class of the rule
-// (#9799 ruling, condition 5.2c). A seed takes no space at all: with nothing
-// before it to vouch for it, a shell command of one word and an argument would
-// pass.
+// That over-redaction fails closed and is the accepted cost class of the rule.
+// A seed takes no space at all: with nothing before it to vouch for it, a shell
+// command of one word and an argument would pass.
 func isSeedToken(text string) bool {
 	if len(text) < minSeedTokenLen {
 		return false

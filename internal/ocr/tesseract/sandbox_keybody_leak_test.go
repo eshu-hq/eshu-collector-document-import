@@ -9,7 +9,7 @@ import (
 )
 
 // TestTextInPersistedSeesEscapedCharacters pins the leak check of the key-body
-// proof (#9799): a body line that holds a character encoding/json escapes must
+// proof: a body line that holds a character encoding/json escapes must
 // still be found when it is persisted in clear.
 func TestTextInPersistedSeesEscapedCharacters(t *testing.T) {
 	t.Parallel()

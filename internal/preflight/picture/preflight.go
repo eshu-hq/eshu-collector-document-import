@@ -276,9 +276,9 @@ func pixelCount(width int, height int, limit int64) (int64, bool) {
 
 // webpDimensions reads the canvas size from the first chunk of a WebP
 // container: VP8X (extended), VP8L (lossless), or VP8 (lossy key frame).
-// It mirrors sniffImage in document/ocr/tesseract/input.go: a bounded header
+// It mirrors sniffImage in internal/ocr/tesseract/input.go: a bounded header
 // parse with no decoder dependency, so the preflight stays standard-library
-// only (#9780).
+// only.
 func webpDimensions(body []byte) (int, int, error) {
 	if len(body) < 12 || !bytes.Equal(body[0:4], []byte("RIFF")) || !bytes.Equal(body[8:12], []byte("WEBP")) {
 		return 0, 0, errors.New("not a riff webp container")

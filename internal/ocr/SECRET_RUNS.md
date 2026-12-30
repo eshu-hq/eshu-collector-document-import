@@ -2,8 +2,8 @@
 
 This page holds the rule that withholds a secret which runs past the label
 window, its limits, and its measured cost. The label and value rules it
-builds on are in [README.md](README.md#label-and-value-redaction). The decision
-The code is `secret_runs.go`.
+builds on are in [README.md](README.md#label-and-value-redaction). The code is
+in `secret_runs.go`.
 
 A secret that runs past the window. A PEM key body is 12 to 50 lines and
 a token can wrap across lines. Tesseract returns one region per line, so the
@@ -52,8 +52,8 @@ was drawn, so a misread cannot hide a leak.
   words by a space every few characters ends it too.
 - A seed has no space at all, so a lone first line of a key with a stray space is
   withheld only when a later seed walks back to it. A key or token cropped from
-  its label with lines under 40 characters opens no run. The STT twin has no
-  lines and is unchanged.
+  its label with lines under 40 characters opens no run. Speech-to-text
+  transcripts have no lines, so the media-import redaction is unchanged.
 - The short last line of a body is withheld only after two run tokens, so a
   column value of one long line followed by a short last line leaves that line in
   clear. It also hides one single-word line after a run, such as `platform`.
@@ -82,7 +82,7 @@ was drawn, so a misread cannot hide a leak.
   lines on the docs corpus.
 - Seed cost class: a 40 or more character identifier or assignment with a
   capital, a lowercase letter, and a digit, such as
-  `ESHU_DR_COMPOSE_PROJECT=eshu-pr6634-final-rebuild` or a long test name, is
+  `ESHU_DR_COMPOSE_PROJECT=eshu-dr-staging2-rebuild` or a long test name, is
   withheld as a seed, and so is the one short line after it. `TestSecretTokenShapes`
   pins one. The docs corpus holds 1 such line in 263,378.
 - A fence or `|` line inside a run is withheld by the symbol clause. Of the 39
@@ -100,12 +100,11 @@ allocations (12,907 and 12,665 per op). A key body and 500 seed lines went from
 9.77 and 9.83 ms/op to 3.54 and 3.55, because a withheld section hashes the
 short placeholder and not the line. The run scan reads each region a fixed
 number of times. `TestExtendSecretRunsIsLinear` pins 200,000 token lines,
-200,000 seed lines, and one 1 MiB token. The per-measure method, the docs-corpus
-false-positive table, and the real-tesseract numbers are in
+200,000 seed lines, and one 1 MiB token.
 
-`go test -race ./internal/ocr/...
--count=1` passes, and `bash scripts/prove-ocr-sandbox.sh --platform linux/arm64`
-passes with the new `key-body.png` fixture.
+`go test -race -count=1 ./internal/ocr/...` passes, and
+`bash scripts/prove-ocr-sandbox.sh --platform linux/arm64` passes with the
+`key-body.png` fixture.
 
 The run scan adds no metric, span, or log. A
 region it withholds is a redacted section, so `eshu_dp_ocr_redacted_regions_total`

@@ -20,7 +20,7 @@ import (
 // nothing about a body that runs past it.
 const minKeyBodyRegions = 6
 
-// liveKeyBody proves the multi-line rule end to end (#9799). It reads
+// liveKeyBody proves the multi-line rule end to end. It reads
 // key-body.png, a PEM private key whose body is nine lines, takes the body
 // regions before the END armor line from the real tesseract output, and checks that
 // none of their text reaches the persisted facts. It compares what tesseract

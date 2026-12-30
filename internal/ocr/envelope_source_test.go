@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-// TestEnvelopeSourceSystemFallsBackToOCRDefault pins the Wave 2 migration of
-// envelope to textutil.FirstNonEmpty: a blank source system resolves to the
-// OCR default, and a padded value is trimmed.
+// TestEnvelopeSourceSystemFallsBackToOCRDefault pins how envelope picks the
+// source system: a blank value resolves to the OCR default, and a padded value
+// is trimmed.
 func TestEnvelopeSourceSystemFallsBackToOCRDefault(t *testing.T) {
 	t.Parallel()
 
@@ -34,8 +34,8 @@ func TestEnvelopeSourceSystemFallsBackToOCRDefault(t *testing.T) {
 	}
 }
 
-// TestEnvelopeSourceRecordIDPrefersRecordIDOverExternalID pins the precedence
-// half of the same migration: the record ID wins over the external ID, which
+// TestEnvelopeSourceRecordIDPrefersRecordIDOverExternalID pins how envelope
+// picks the source record ID: the record ID wins over the external ID, which
 // wins over the envelope key, with whitespace trimmed throughout.
 func TestEnvelopeSourceRecordIDPrefersRecordIDOverExternalID(t *testing.T) {
 	t.Parallel()

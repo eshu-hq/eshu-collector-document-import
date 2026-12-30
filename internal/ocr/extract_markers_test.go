@@ -62,8 +62,9 @@ func TestExtractRedactsTheValueAfterEveryLabelFamilyInAColumn(t *testing.T) {
 	}
 }
 
-// TestExtractRedactsALabelWithItsValueOnOneLine covers the largest hole #9793
-// named: `API Key: value` carried no marker word, so the region was kept whole.
+// TestExtractRedactsALabelWithItsValueOnOneLine covers the largest gap in the
+// earlier marker list: `API Key: value` carried no marker word, so the region
+// was kept whole.
 func TestExtractRedactsALabelWithItsValueOnOneLine(t *testing.T) {
 	t.Parallel()
 

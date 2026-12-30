@@ -51,17 +51,16 @@ func repoManifestGrants() []componentgrant.ProducerGrant {
 	}
 }
 
-// provenSeedImages are the integration-proven seed images: the `docker
-// build` of the root Dockerfile records its content digests in
-// image-provenance.md (both gates PASS per arch), and the manifest
-// artifacts entries pin the same digests. A seed rebuild re-pins these
-// constants in the same commit as the manifest fill.
+// provenSeedImages are the published seed images: the seed image build
+// records their content digests (see "Seed image pins" in README.md), and the
+// manifest artifacts entries pin the same digests. A seed rebuild re-pins
+// these constants in the same commit as the manifest fill.
 const provenSeedImageAmd64 = "ghcr.io/eshu-hq/eshu-collector-document-import@sha256:1f5c4b85319aad295045b5fefe7a22f996716a07bbf387d1160b22d24e00e1d6"
 
 const provenSeedImageArm64 = "ghcr.io/eshu-hq/eshu-collector-document-import@sha256:027266a23356c9d446ec54a304660326062ee240034e4725113af18a44e21617"
 
 // TestRepoManifestSeedContract proves the checked-in manifest carries the
-// arbiter-ruled seed contract: pinned identity, the SDK process runtime,
+// reviewed seed contract: pinned identity, the SDK process runtime,
 // one digest-pinned artifact per platform, and exactly the two documentation
 // families the caller drains.
 func TestRepoManifestSeedContract(t *testing.T) {

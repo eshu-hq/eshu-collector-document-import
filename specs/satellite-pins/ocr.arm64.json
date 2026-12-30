@@ -61,5 +61,5 @@
     "libcrypto3": "3.3.7-r2"
   },
   "measured": "2026-11-26, native arm64 reference run against the pinned base (alpine:3.21@sha256:48b0309c) with default apk signature verification (no --allow-untrusted); zstd-libs moved 1.5.6-r2 -> 1.6.0-r1 (/usr/lib/libzstd.so.1.6.0); all other 21 library files plus binary and model byte-identical. Full image build re-run to GATE PASS on this host.",
-  "notes": "Set-hash lineage: proof-era 5556b1aa -> 2026-11-04/06 record b12e879d -> this record 74a1b3d8 (zstd-libs 1.5.6-r2 -> 1.6.0-r1, #11511). The per-file list is the operator's ESHU_DOC_IMPORT_TESSERACT_LIBRARIES source; the set hash is the Dockerfile gate input."
+  "notes": "Set-hash lineage: proof-era 5556b1aa -> 2026-11-04/06 record b12e879d -> this record 74a1b3d8 (zstd-libs 1.5.6-r2 -> 1.6.0-r1). The per-file list is the operator's ESHU_DOC_IMPORT_TESSERACT_LIBRARIES source; the set hash is the Dockerfile gate input."
 }

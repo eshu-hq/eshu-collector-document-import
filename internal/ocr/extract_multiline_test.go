@@ -44,7 +44,7 @@ type multilineLayout struct {
 }
 
 // multilineLayouts are the realistic shapes of a secret that runs past the
-// two-region label window (#9799).
+// two-region label window.
 func multilineLayouts() []multilineLayout {
 	rsa := randomLines(1, base64Alphabet, 26, 64, 44)
 	openssh := randomLines(2, base64Alphabet, 12, 70, 36)

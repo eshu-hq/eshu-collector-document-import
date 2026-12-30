@@ -48,10 +48,11 @@ Package `main`; nothing is imported by other packages.
 
 See `doc.go` for the full godoc contract.
 
-## Satellite activation (Event-B)
+## Satellite activation
 
-The seed image (root `Dockerfile`, provenance in `image-provenance.md`)
-carries the caller at `/usr/local/bin/collector` (plus the legacy
+The seed image (root `Dockerfile`, pins under
+[Seed image pins](#seed-image-pins)) carries the caller at
+`/usr/local/bin/collector` (plus the legacy
 `/usr/local/bin/eshu-collector-document-import` and `/collector` symlinks)
 and the component manifest at `/manifest.yaml`. The activation chart runs
 `/collector seed --dest <runtimeDir> --image-ref <seed.image>` as a seed
@@ -82,6 +83,26 @@ claim through the component-extension host.
   branch.
 
 See `doc.go` for the full godoc contract.
+
+## Seed image pins
+
+`manifest.yaml` pins one seed image per platform by content digest. The
+current pins were published on 2026-12-25 from the seed Dockerfile that
+became this repository's root `Dockerfile`, before the repository was split
+out, with the `EXPECT_*` build args taken from
+`specs/satellite-pins/ocr.<arch>.json`. Every in-image gate passed (binary,
+22-library set, model, engine version `5.5.0`):
+
+| Platform | Image digest |
+| --- | --- |
+| `linux/amd64` | `sha256:1f5c4b85319aad295045b5fefe7a22f996716a07bbf387d1160b22d24e00e1d6` |
+| `linux/arm64` | `sha256:027266a23356c9d446ec54a304660326062ee240034e4725113af18a44e21617` |
+
+The image build copies `manifest.yaml` in, so an image cannot carry its own
+digest. Only the repository file and the copies `collector seed` stamps at
+deploy time carry the authoritative pin. Do not rebuild after the pin fill:
+a rebuild voids the recorded digests. A rebuild re-pins `manifest.yaml` and
+the `provenSeedImage*` constants in `manifest_test.go` in the same commit.
 
 ## Dependencies
 
@@ -170,8 +191,8 @@ contract.
   contents, not to names.
 - A file rewritten between scan and drain fails the run instead of committing
   under a stale content identity.
-- Gate status: this wiring records checklist item (ii) only. It flips neither
-  gate and changes no stage; hosted activation stays disabled.
+- Hosted activation stays disabled: this wiring does not turn on any
+  deployment stage by itself.
 
 ## Related docs
 

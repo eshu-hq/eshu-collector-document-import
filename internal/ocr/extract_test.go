@@ -163,7 +163,7 @@ func TestExtractRecordsSkippedImagesAsDocumentWarnings(t *testing.T) {
 	}
 }
 
-// TestExtractCompletesWebPWithRedaction proves (#9780) that a header-valid
+// TestExtractCompletesWebPWithRedaction proves that a header-valid
 // WebP passes preflight, reaches the engine, and keeps the redaction rule:
 // the marker line is withheld while the ordinary line survives.
 func TestExtractCompletesWebPWithRedaction(t *testing.T) {
