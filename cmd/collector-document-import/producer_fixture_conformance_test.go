@@ -166,7 +166,7 @@ func TestProducerFixtureConformance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read committed pin %s: %v", conformancePinRelPath, err)
 	}
-	var committedPin producerFixturePin
+	var committedPin conformance.ProducerFixturePin
 	if err := json.Unmarshal(committedPinBytes, &committedPin); err != nil {
 		t.Fatalf("decode committed pin %s: %v", conformancePinRelPath, err)
 	}
@@ -174,19 +174,21 @@ func TestProducerFixtureConformance(t *testing.T) {
 		t.Fatalf("committed pin %s sha256 = %q, want 64-character lowercase hex digest", conformancePinRelPath, committedPin.SHA256)
 	}
 
-	artifact, err := verifyProducerFixture(verifyProducerFixtureOptions{
-		PayloadSchemas:          schemas,
-		Contract:                &contract,
-		Manifest:                &manifest,
-		CoreFacts:               conformanceCoreFacts(manifest),
-		ReservedFactKinds:       []string{docfacts.DocumentFactKind, docfacts.SectionFactKind},
-		EnforcePlaceholderHosts: true,
-		Collect:                 collect,
-		CommittedJSON:           committedFixture,
-		CommittedSHA256:         committedPin.SHA256,
+	artifact, err := conformance.VerifyProducerFixture(conformance.VerifyProducerFixtureOptions{
+		ProducerFixtureOptions: conformance.ProducerFixtureOptions{
+			PayloadSchemas:          schemas,
+			Contract:                &contract,
+			Manifest:                &manifest,
+			CoreFacts:               conformanceCoreFacts(manifest),
+			ReservedFactKinds:       []string{docfacts.DocumentFactKind, docfacts.SectionFactKind},
+			EnforcePlaceholderHosts: true,
+		},
+		Collect:         collect,
+		CommittedJSON:   committedFixture,
+		CommittedSHA256: committedPin.SHA256,
 	})
 	if err != nil {
-		t.Fatalf("verifyProducerFixture: %v", err)
+		t.Fatalf("conformance.VerifyProducerFixture: %v", err)
 	}
 
 	if strings.Contains(string(artifact.CanonicalJSON), secretCanary) {
@@ -203,8 +205,8 @@ func TestProducerFixtureConformance(t *testing.T) {
 		t.Fatalf("emitted fact kinds = %v, want manifest.yaml kinds %v", artifact.FactKinds, manifestKinds)
 	}
 
-	if committedPin.SchemaVersion != producerFixturePinSchemaVersion {
-		t.Fatalf("pin schema_version = %q, want %q", committedPin.SchemaVersion, producerFixturePinSchemaVersion)
+	if committedPin.SchemaVersion != conformance.ProducerFixturePinSchemaVersion {
+		t.Fatalf("pin schema_version = %q, want %q", committedPin.SchemaVersion, conformance.ProducerFixturePinSchemaVersion)
 	}
 	if committedPin.FixturePath != conformanceFixtureRelPath {
 		t.Fatalf("pin fixture_path = %q, want %q", committedPin.FixturePath, conformanceFixtureRelPath)
