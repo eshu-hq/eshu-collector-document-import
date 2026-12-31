@@ -12,11 +12,10 @@ seed payload (`seed --dest <dir> --image-ref <repo@sha256:…>`).
 
 This binary owns explicit-artifact OCR drains only: list a directory, extract
 each file, commit each generation, exit. It does not own discovery, archives,
-providers, scheduling, polling, status serving, or any other document-import
-capability (`document/media`, `document/export`, the `preflight/*` heads).
-Runtime enablement, sandboxing, and dependency review stay caller-owned per
-the `document/ocr` contract; this binary is the caller that carries them for
-its own drain.
+providers, scheduling, polling, status serving, or other document-import
+collectors. Runtime enablement, sandboxing, and dependency review stay
+caller-owned per the `internal/ocr` contract; this binary is the caller that
+carries them for its own drain.
 
 What it explicitly does not do: deploy itself (no chart, no IaC reference; the
 satellite activation lives in the deploy chart, not here), run on a schedule
@@ -119,7 +118,8 @@ the `provenSeedImage*` constants in `manifest_test.go` in the same commit.
 
 | Variable | Required when enabled | Role |
 | --- | --- | --- |
-| `ESHU_DOC_IMPORT_ENABLED` | — | Case-insensitive `true` opts in; anything else exits 0 with zero commits in CLI mode, or exits 1 with `reason="collector_disabled"` in `--sdk-stdio` mode. |
+| `ESHU_DOC_IMPORT_ENABLED` | — | Case-insensitive `true` opts in; anything else refuses the claim in `--sdk-stdio` mode with exit 1 (`reason="collector_disabled"`). |
+| `ESHU_COMPONENT_HOME` | yes | Registry home holding `registry.json` with live producer grants; missing or unreadable grants produce a terminal `grant_denied` result. |
 | `ESHU_DOC_IMPORT_TIER` | yes | Must be exactly `qa`: QA-tier-only engine injection (QA tier). |
 | `ESHU_DOC_IMPORT_ARTIFACT_DIR` | yes | Absolute directory of reviewed image files. |
 | `ESHU_DOC_IMPORT_TESSERACT_BINARY_PATH` | yes | Absolute tesseract path; never resolved via PATH. |
@@ -173,9 +173,9 @@ contract.
 
 ## Gotchas / invariants
 
-- Disabled means zero commits: standalone CLI mode exits 0 with zero commits,
-  and `--sdk-stdio` refuses the claim with exit 1 (`reason="collector_disabled"`);
-  the binary is built but never deployed until enabled with dir plus every pin.
+- Disabled means zero commits: `--sdk-stdio` refuses the claim with exit 1
+  (`reason="collector_disabled"`), and the binary emits nothing until enabled
+  with an artifact directory, live producer grants, and every engine pin.
 - One generation per distinct content hash: duplicate bytes commit once, and
   re-runs over identical bytes name the same generation.
 - Symlinks, directories, devices, oversize files, and entries past the cap

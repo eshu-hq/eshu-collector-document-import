@@ -1,0 +1,165 @@
+{
+  "claim": {
+    "attempt": 1,
+    "collector_kind": "documentation",
+    "component_id": "dev.eshu.collector.document_import",
+    "config_handle": "config:document-import",
+    "deadline": "2026-06-09T16:00:00Z",
+    "fencing_token": "fence-1",
+    "generation_id": "canonical-generation-e478ad62d7c85256",
+    "instance_id": "document-import-qa-0",
+    "scope": {
+      "id": "document-import-ocr-conformance",
+      "kind": "documentation_source"
+    },
+    "source_run_id": "run-conformance",
+    "source_system": "document_import",
+    "work_item_id": "work-conformance"
+  },
+  "facts": [
+    {
+      "kind": "documentation_document",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "content_hash": "sha256:6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "document_id": "document-import-ocr:6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "document_type": "image",
+        "external_id": "6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "format": "image_ocr",
+        "language": "en",
+        "revision_id": "dococr-6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "source_id": "document-import-ocr-6b7fa434f92a8b80",
+        "source_metadata": {
+          "format_family": "image_ocr",
+          "image_format": "png",
+          "image_height": "1",
+          "image_width": "1",
+          "incident_media_source_class": "ocr_region",
+          "ocr_region_count": "2",
+          "ocr_status": "completed",
+          "pixel_count": "1",
+          "source_bytes": "70",
+          "source_hash": "sha256:6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0"
+        },
+        "title": "runbook-screenshot.png"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "9d04cc1a8ac6075d0472498e564b44fe0cc9520e9bc84a279ad7dc656a53b631",
+        "generation_id": "canonical-generation-e478ad62d7c85256",
+        "record_id": "6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "scope_id": "document-import-ocr-conformance",
+        "source_system": "document_import",
+        "uri": "document-import/runbook-screenshot.png"
+      },
+      "stable_key": "9d04cc1a8ac6075d0472498e564b44fe0cc9520e9bc84a279ad7dc656a53b631"
+    },
+    {
+      "kind": "documentation_section",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "contains_warnings": true,
+        "content": "[redacted]",
+        "content_format": "text/plain",
+        "document_id": "document-import-ocr:6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "excerpt_hash": "sha256:017ad73325fcf108a972edac618f9edfc957c5b1de10f8b371b0a8bfa4f59e2d",
+        "heading_text": "OCR region",
+        "ordinal_path": [
+          2
+        ],
+        "revision_id": "dococr-6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "section_anchor": "ocr-region-r2",
+        "section_id": "ocr:r2",
+        "source_end_ref": "frame:0",
+        "source_metadata": {
+          "bounds_height": "0.1000",
+          "bounds_width": "0.6000",
+          "bounds_x": "0.0500",
+          "bounds_y": "0.3000",
+          "confidence_bucket": "high",
+          "format_family": "image_ocr",
+          "frame_index": "0",
+          "incident_media_source_class": "ocr_region",
+          "language": "eng",
+          "ocr_engine": "tesseract",
+          "ocr_engine_version": "5.5.0",
+          "redacted": "true",
+          "redaction_class": "sensitive_value_redacted",
+          "source_hash": "sha256:6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+          "warning": "sensitive_value_redacted"
+        },
+        "source_start_ref": "frame:0",
+        "text_hash": "sha256:017ad73325fcf108a972edac618f9edfc957c5b1de10f8b371b0a8bfa4f59e2d"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "46072c539b993c998360e8c5af4874a98a9b20fc4c96dae0e43834da0b958a4a",
+        "generation_id": "canonical-generation-e478ad62d7c85256",
+        "record_id": "6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "scope_id": "document-import-ocr-conformance",
+        "source_system": "document_import",
+        "uri": "document-import/runbook-screenshot.png"
+      },
+      "stable_key": "46072c539b993c998360e8c5af4874a98a9b20fc4c96dae0e43834da0b958a4a"
+    },
+    {
+      "kind": "documentation_section",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "content": "Runbook: verify primary database latency before failover",
+        "content_format": "text/plain",
+        "document_id": "document-import-ocr:6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "excerpt_hash": "sha256:66b018f6fb7d6baf338d9bd125b914d134299fe77064e74b833203765d16416a",
+        "heading_text": "OCR region",
+        "ordinal_path": [
+          1
+        ],
+        "revision_id": "dococr-6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "section_anchor": "ocr-region-r1",
+        "section_id": "ocr:r1",
+        "source_end_ref": "frame:0",
+        "source_metadata": {
+          "bounds_height": "0.1200",
+          "bounds_width": "0.8500",
+          "bounds_x": "0.0500",
+          "bounds_y": "0.1000",
+          "confidence_bucket": "high",
+          "format_family": "image_ocr",
+          "frame_index": "0",
+          "incident_media_source_class": "ocr_region",
+          "language": "eng",
+          "ocr_engine": "tesseract",
+          "ocr_engine_version": "5.5.0",
+          "source_hash": "sha256:6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0"
+        },
+        "source_start_ref": "frame:0",
+        "text_hash": "sha256:66b018f6fb7d6baf338d9bd125b914d134299fe77064e74b833203765d16416a"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "856aaecd58717979b89d982b2cf4bdebfd9eb81d8a29c1454e002fd126913a10",
+        "generation_id": "canonical-generation-e478ad62d7c85256",
+        "record_id": "6b7fa434f92a8b80aab02d9bf1a12e49ffcae424e4013a1c4f68b67e3d2bbcd0",
+        "scope_id": "document-import-ocr-conformance",
+        "source_system": "document_import",
+        "uri": "document-import/runbook-screenshot.png"
+      },
+      "stable_key": "856aaecd58717979b89d982b2cf4bdebfd9eb81d8a29c1454e002fd126913a10"
+    }
+  ],
+  "generation": {
+    "id": "canonical-generation-e478ad62d7c85256",
+    "observed_at": "2000-01-01T00:00:00Z"
+  },
+  "protocol_version": "collector-sdk/v1alpha1",
+  "state": "complete",
+  "statuses": [
+    {
+      "class": "complete",
+      "fact_count": 3
+    }
+  ]
+}

@@ -138,10 +138,9 @@ report-only until the band is ratified from 3 enforcement-host runs.
   package: see "Label and value redaction" in the OCR README.
   `TestExtractRedactsValueOnLineBelowLabel` and the `form-stacked.png` and
   `form-columns.png` sandbox fixtures prove it through this engine.
-- Image preflight in `preflight/picture` still reports WebP as an
-  unsupported codec, so `Engine.Extract` skips WebP even though
-  `Engine.Recognize` reads it. Enabling WebP extraction is deferred until
-  `preflight/picture` admits WebP.
+- WebP passes `internal/preflight/picture` through its bounded RIFF header
+  parser, so `Engine.Extract` handles WebP alongside PNG, JPEG, and
+  first-frame GIF.
 - `MaxAddressSpaceBytes` is best effort: the limit lands just after exec and
   binfmt emulation applies it to qemu. The sandbox cgroup is the real
   memory ceiling.
@@ -152,8 +151,8 @@ report-only until the band is ratified from 3 enforcement-host runs.
   `scripts/ocr-sandbox/Dockerfile`. The per-architecture digests in
   `scripts/prove-ocr-sandbox.sh` (binary, library set, eng.traineddata) are
   the pin the proof enforces after every build and the engine re-checks at
-  construction and per call. Gate-2 criterion 'model digest pinned in the
-  image' is met for eng.traineddata (`sha256:daa0c97d…`).
+  construction and per call. The model digest is pinned in the image for
+  `eng.traineddata` (`sha256:daa0c97d…`).
 - Because those digests are per architecture, `ocr_engine_version` differs
   between arm64 and amd64 workers for the same release. A caller on mixed
   nodes must not treat that difference as a reason to re-extract.
