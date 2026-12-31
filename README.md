@@ -57,6 +57,36 @@ flowchart LR
   `Result.Telemetry` relay, W3C trace propagation, and fail-closed read-only
   producer-grant checks before and after extraction.
 
+## Configuration
+
+The collector stays disabled until `ESHU_DOC_IMPORT_ENABLED=true` is set. When
+enabled under `--sdk-stdio`, the required variables are:
+
+- `ESHU_DOC_IMPORT_TIER` — must be `qa`
+- `ESHU_DOC_IMPORT_ARTIFACT_DIR` — absolute path to the directory of reviewed
+  image artifacts
+- `ESHU_DOC_IMPORT_TESSERACT_BINARY_PATH` — absolute path to the pinned
+  Tesseract binary
+- `ESHU_DOC_IMPORT_TESSERACT_BINARY_SHA256` — 64-character hex SHA-256 digest
+  of the binary
+- `ESHU_DOC_IMPORT_TESSERACT_LIBRARIES` — semicolon-separated `path=digest`
+  pins for the runtime libraries
+- `ESHU_DOC_IMPORT_TESSERACT_TESSDATA_DIR` — absolute path to the directory
+  containing `eng.traineddata`
+- `ESHU_DOC_IMPORT_TESSERACT_MODEL_SHA256` — 64-character hex SHA-256 digest
+  of `eng.traineddata`
+- `ESHU_DOC_IMPORT_TESSERACT_ENGINE_VERSION` — expected Tesseract version
+  string (for example `5.5.0`)
+- `ESHU_COMPONENT_HOME` — directory containing the activation `registry.json`
+  with live producer grants for `documentation_document` and
+  `documentation_section`
+
+Optional variables: `ESHU_DOC_IMPORT_SCOPE_PREFIX` (default
+`document-import-ocr`), `ESHU_DOC_IMPORT_SOURCE_SYSTEM` (default
+`document_import`), and `ESHU_DOC_IMPORT_MAX_ARTIFACTS` (default `1024`).
+See [cmd/collector-document-import/README.md](cmd/collector-document-import/README.md#configuration)
+for full details.
+
 ## Layout
 
 - `manifest.yaml`, `manifest.go` — canonical component manifest and
@@ -75,6 +105,8 @@ flowchart LR
 - `docker/satellites/ocr/Dockerfile` — OCR satellite runtime Dockerfile
 - `specs/satellite-pins/ocr.{amd64,arm64}.json` — per-arch binary, library
   set, and traineddata SHA-256 pins
+- `testdata/conformance/` — committed canonical producer fixture and SHA-256
+  pin verified offline by `TestProducerFixtureConformance`
 - `scripts/` — `prove-ocr-sandbox.sh`, `eval-ocr-wer.sh`,
   `verify-apk-floors.sh`, and `ocr-sandbox/Dockerfile`
 
@@ -82,12 +114,16 @@ flowchart LR
 
 ```bash
 make ci
+go test ./... -run TestProducerFixtureConformance -count=1
 bash scripts/prove-ocr-sandbox.sh
 ```
 
 `make ci` runs vet, lint, tidy, file and directory caps, the module boundary
 tests, build, tests with the race detector, the 75% coverage floor, and the
-apk floor check. The sandbox proof runs the real pinned Tesseract under
+apk floor check. `TestProducerFixtureConformance` exercises the `--sdk-stdio`
+claim path offline against `manifest.yaml`, `factschema/fixturepack` JSON
+Schemas, share-safety guards, two-run determinism, and the committed files in
+`testdata/conformance/`. The sandbox proof runs the real pinned Tesseract under
 `--network none --read-only --cap-drop ALL` and needs Docker.
 
 ## Related docs

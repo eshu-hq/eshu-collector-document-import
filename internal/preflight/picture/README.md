@@ -2,9 +2,9 @@
 
 ## Purpose
 
-`collector/preflight/picture` classifies image and screenshot documentation
+`internal/preflight/picture` classifies image and screenshot documentation
 sources before any OCR extractor reads pixels, visible text, EXIF metadata, or
-image-derived summaries. It gives future documentation collectors a
+image-derived summaries. It gives documentation collectors a
 metadata-only guard for resource limits, malformed media, unsupported codecs,
 animated GIF first-frame handling, external references, sensitive-looking
 markers, and metadata redaction.
@@ -20,8 +20,8 @@ camera metadata, or image bytes.
 It does not discover repositories, emit documentation facts, persist rows, write
 graph state, expose API or MCP routes, add runtime knobs, run OCR, call vision
 models, fetch network resources, create temporary files, or enable hosted or
-repository ingestion. OCR extraction, fact emission, ACL behavior, dependency
-review, and security-review enablement belong in separate follow-up slices.
+repository ingestion. OCR extraction, fact emission, and runtime orchestration
+belong to `internal/ocr` and `cmd/collector-document-import`.
 
 ## Exported surface
 
@@ -61,16 +61,8 @@ preflight is bounded by source bytes, pixel limits, and metadata-only
 classification.
 
 This package emits no facts, metrics, spans,
-logs, status rows, or graph writes. Future OCR wiring must add runtime
-collector signals for attempted image preflights, warning classes, elapsed
-time, bytes inspected, dimensions, frame counts, and resource-limit outcomes
-before enabling image ingestion.
-
-Collector Deployment Evidence: no Docker Compose, Helm, Service,
-ServiceMonitor, collector binary, runtime flag, or environment-variable path
-changes in this slice. The default-off collector routing test keeps image files
-out of hosted documentation ingestion until a reviewed OCR extractor slice
-enables them.
+logs, status rows, or graph writes on its own; collector-level signals are
+emitted by `internal/ocr/tesseract` and `cmd/collector-document-import`.
 
 ## Gotchas / invariants
 
@@ -88,5 +80,5 @@ enables them.
 
 ## Related docs
 
--
-- `docs/public/reference/local-testing.md`
+- [README.md](../../../README.md)
+- [internal/ocr/README.md](../../ocr/README.md)

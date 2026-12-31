@@ -60,8 +60,8 @@ glyphs split words and are skipped, and close line bands may merge.
 Recognized text reaches facts only through `Extract`, which redacts
 sensitive regions before persistence.
 
-Fixture evidence for this backend (it does not discharge gate 2;
-the general-purpose backend is the `tesseract` subpackage):
+Fixture evidence for this backend (it is a deterministic test backend, not a
+substitute for the general-purpose `tesseract` subpackage):
 
 ```sh
 go test ./internal/ocr -count=1
@@ -297,8 +297,8 @@ texts: the old rule flagged 2 (both true labels), and the new rule flagged 4
 before two fixtures were reworded, adding the value `Hunter2CanarySecret` and
 the line `Credentials for the staging cluster live`. Both fixtures now avoid a
 marker word and the count is back to 2 of 15. On a prose corpus of about 262,000
-non-blank lines of this repo's markdown under `docs/public` and
-`docs/internal`, which is security-dense and so an upper bound, the old rule
+non-blank lines of Eshu documentation markdown, which is security-dense and so
+an upper bound, the old rule
 flagged 470 lines (0.18 percent) and the new rule about 6,700 (2.55 to 2.57
 percent, depending on the corpus snapshot), with no line the old rule flagged
 missed. By family, on lines the old rule did not flag:
@@ -327,9 +327,9 @@ package, region text matched with the source-name list, the window opened by
 the source-name list, and the source-name list widened to the label matcher.
 
 Column-rule False-positive Evidence: the rule is inert on prose-shaped
-layouts. On the docs corpus (`git ls-files 'docs/public/*.md'
-'docs/internal/*.md'`, 269,540 non-blank lines, each one region in reading
-order in a single column), the new pass withholds 0 lines past the old rule:
+layouts. On an Eshu documentation corpus of 269,540 non-blank lines (each one
+region in reading order in a single column), the new pass withholds 0 lines past
+the old rule:
 no two regions share a row, so no marker qualifies as a header. The cost is
 confined to multi-region rows, where a marker past the first column withholds
 the cells below it in its band; a two-column prose page whose right column
@@ -367,16 +367,9 @@ Benchmark command: `go test ./internal/ocr
 bounded by image preflight limits, synthetic OCR regions, and section text
 bounds without adding discovery, queue, graph, or runtime work.
 
-This package emits no facts outside the
-returned envelopes and has no runtime side effects. Future runtime wiring must
-add collector signals for attempted OCR extraction, warning classes, elapsed
-time, bytes inspected, image dimensions, frame counts, OCR region counts,
-redaction counts, and resource outcomes before enabling image ingestion.
-
-Collector Deployment Evidence: no Docker Compose, Helm, Service,
-ServiceMonitor, collector binary, runtime flag, environment-variable path, or
-hosted collector route changes in this slice. OCR remains callable only through
-an injected engine in tests or future reviewed code.
+This package emits no facts outside the returned envelopes and has no runtime
+side effects on its own; runtime telemetry is emitted by
+`internal/ocr/tesseract` and `cmd/collector-document-import`.
 
 ## Gotchas / invariants
 
