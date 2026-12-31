@@ -170,6 +170,9 @@ func TestProducerFixtureConformance(t *testing.T) {
 	if err := json.Unmarshal(committedPinBytes, &committedPin); err != nil {
 		t.Fatalf("decode committed pin %s: %v", conformancePinRelPath, err)
 	}
+	if !isLowerHex64(strings.TrimSpace(committedPin.SHA256)) {
+		t.Fatalf("committed pin %s sha256 = %q, want 64-character lowercase hex digest", conformancePinRelPath, committedPin.SHA256)
+	}
 
 	artifact, err := verifyProducerFixture(verifyProducerFixtureOptions{
 		PayloadSchemas:          schemas,
