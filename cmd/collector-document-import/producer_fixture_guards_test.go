@@ -157,26 +157,18 @@ func TestProducerFixtureVerifierGuardsSeeded(t *testing.T) {
 			payload[k] = v
 		}
 		payload["title"] = title
+		claim := conformanceClaim()
 		return sdkcollector.Result{
 			ProtocolVersion: sdkcollector.ProtocolVersionV1Alpha1,
 			State:           sdkcollector.ResultComplete,
-			Claim: sdkcollector.Claim{
-				ID:            "claim-1",
-				ComponentID:   "dev.eshu.collector.document_import",
-				CollectorKind: "document_import",
-				Scope:         sdkcollector.Scope{ID: "scope-1", Kind: "document_corpus"},
-				GenerationID:  "gen-1",
-				InstanceID:    "inst-1",
-				FencingToken:  "fence-1",
-				Deadline:      time.Date(2026, 6, 9, 16, 0, 0, 0, time.UTC),
-			},
+			Claim:           claim,
 			Generation: sdkcollector.Generation{
-				ID:         "gen-1",
+				ID:         claim.GenerationID,
 				ObservedAt: time.Date(2026, 6, 9, 15, 0, 0, 0, time.UTC),
 			},
 			Facts: []sdkcollector.Fact{{
 				Kind:          docfacts.DocumentFactKind,
-				SchemaVersion: docfacts.DocumentSchemaVersion,
+				SchemaVersion: "1.0.0",
 				StableKey:     "doc-1",
 				SourceRef:     sdkcollector.SourceRef{URI: "document://runbook.pdf", RecordID: "doc-1"},
 				Payload:       payload,
@@ -216,7 +208,7 @@ func TestProducerFixtureVerifierGuardsSeeded(t *testing.T) {
 			PayloadSchemas: schemas,
 			Collect:        collect,
 			CommittedJSON:  []byte("{}\n"),
-		}); err == nil || !strings.Contains(err.Error(), "differs from committed fixture") {
+		}); err == nil || !strings.Contains(err.Error(), "differs from committed JSON") {
 			t.Fatalf("committed JSON drift err = %v, want diff error", err)
 		}
 		if _, err := verifyProducerFixture(verifyProducerFixtureOptions{
@@ -236,7 +228,7 @@ func TestProducerFixtureVerifierGuardsSeeded(t *testing.T) {
 		if _, err := verifyProducerFixture(verifyProducerFixtureOptions{
 			PayloadSchemas: schemas,
 			Collect:        func() (sdkcollector.Result, error) { return res, nil },
-		}); err == nil || !strings.Contains(err.Error(), "no PayloadSchemas entry") {
+		}); err == nil || !strings.Contains(err.Error(), "emitted unschematized fact kind") {
 			t.Fatalf("unschematized err = %v, want missing schema error", err)
 		}
 	})
