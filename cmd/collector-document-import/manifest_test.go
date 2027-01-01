@@ -54,8 +54,8 @@ func repoManifestGrants() []componentgrant.ProducerGrant {
 
 // seedImagePattern is the only artifact image shape the manifest may pin:
 // this component's seed repository addressed by a full sha256 content digest.
-// The digest value itself is whatever the release pipeline published (see
-// "Seed image pins" in README.md), so the test checks shape, not bytes.
+// Exact digest lockstep with the README seed-pin table is enforced by
+// TestRepoManifestDigestsMatchReadmeSeedPinTable.
 var seedImagePattern = regexp.MustCompile(`^` + regexp.QuoteMeta(seedImageRepo) + `@sha256:([0-9a-f]{64})$`)
 
 // zeroDigest is the all-zero placeholder a pin fill must never leave behind.
@@ -171,5 +171,39 @@ func TestRepoManifestGrantGating(t *testing.T) {
 	}
 	if err := manifest.ValidateWithGrants(nil, governed); err == nil {
 		t.Fatal("manifest without grants: got nil error, want the core-owned denial")
+	}
+}
+
+var readmePinRowPattern = regexp.MustCompile("(?m)^\\|\\s*`(linux/(?:amd64|arm64))`\\s*\\|\\s*`(sha256:[0-9a-f]{64})`\\s*\\|$")
+
+// TestRepoManifestDigestsMatchReadmeSeedPinTable proves manifest.yaml and the
+// README seed-pin table record the exact same digest per platform so neither
+// copy can drift or carry a swapped digest silently.
+func TestRepoManifestDigestsMatchReadmeSeedPinTable(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatalf("read README.md: %v", err)
+	}
+	matches := readmePinRowPattern.FindAllStringSubmatch(string(raw), -1)
+	readmePins := make(map[string]string, len(matches))
+	for _, m := range matches {
+		if _, dup := readmePins[m[1]]; dup {
+			t.Fatalf("README.md seed-pin table lists platform %q more than once", m[1])
+		}
+		readmePins[m[1]] = seedImageRepo + "@" + m[2]
+	}
+	if len(readmePins) != 2 {
+		t.Fatalf("README.md seed-pin table has %d platform rows, want 2 (linux/amd64 and linux/arm64)", len(readmePins))
+	}
+	for _, artifact := range loadRepoManifest(t).Spec.Artifacts {
+		want, ok := readmePins[artifact.Platform]
+		if !ok {
+			t.Fatalf("README.md seed-pin table missing platform %q", artifact.Platform)
+		}
+		if artifact.Image != want {
+			t.Fatalf("manifest artifact %q = %q, README.md seed-pin table = %q", artifact.Platform, artifact.Image, want)
+		}
 	}
 }
