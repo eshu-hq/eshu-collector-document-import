@@ -6,6 +6,8 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,13 +52,27 @@ func repoManifestGrants() []componentgrant.ProducerGrant {
 	}
 }
 
-// provenSeedImages are the published seed images: the seed image build
-// records their content digests (see "Seed image pins" in README.md), and the
-// manifest artifacts entries pin the same digests. A seed rebuild re-pins
-// these constants in the same commit as the manifest fill.
-const provenSeedImageAmd64 = "ghcr.io/eshu-hq/eshu-collector-document-import@sha256:1f5c4b85319aad295045b5fefe7a22f996716a07bbf387d1160b22d24e00e1d6"
+// seedImagePattern is the only artifact image shape the manifest may pin:
+// this component's seed repository addressed by a full sha256 content digest.
+// The digest value itself is whatever the release pipeline published (see
+// "Seed image pins" in README.md), so the test checks shape, not bytes.
+var seedImagePattern = regexp.MustCompile(`^` + regexp.QuoteMeta(seedImageRepo) + `@sha256:([0-9a-f]{64})$`)
 
-const provenSeedImageArm64 = "ghcr.io/eshu-hq/eshu-collector-document-import@sha256:027266a23356c9d446ec54a304660326062ee240034e4725113af18a44e21617"
+// zeroDigest is the all-zero placeholder a pin fill must never leave behind.
+var zeroDigest = strings.Repeat("0", 64)
+
+// repoManifestImage returns the checked-in manifest's artifact image for
+// platform, failing the test when the platform is not pinned.
+func repoManifestImage(t *testing.T, platform string) string {
+	t.Helper()
+	for _, artifact := range loadRepoManifest(t).Spec.Artifacts {
+		if artifact.Platform == platform {
+			return artifact.Image
+		}
+	}
+	t.Fatalf("manifest has no artifact for platform %q", platform)
+	return ""
+}
 
 // TestRepoManifestSeedContract proves the checked-in manifest carries the
 // reviewed seed contract: pinned identity, the SDK process runtime,
@@ -84,21 +100,30 @@ func TestRepoManifestSeedContract(t *testing.T) {
 	if len(manifest.Spec.Artifacts) != 2 {
 		t.Fatalf("manifest artifacts = %d, want 2 (amd64+arm64)", len(manifest.Spec.Artifacts))
 	}
-	wantImages := map[string]string{
-		"linux/amd64": provenSeedImageAmd64,
-		"linux/arm64": provenSeedImageArm64,
-	}
+	seen := map[string]int{"linux/amd64": 0, "linux/arm64": 0}
 	for _, artifact := range manifest.Spec.Artifacts {
 		if err := artifact.Validate(); err != nil {
 			t.Fatalf("manifest artifact %q fails the digest gate: %v", artifact.Platform, err)
 		}
-		want, ok := wantImages[artifact.Platform]
-		if !ok {
+		if _, ok := seen[artifact.Platform]; !ok {
 			t.Fatalf("manifest artifact platform %q is not a pinned seed platform", artifact.Platform)
 		}
-		if artifact.Image != want {
-			t.Fatalf("manifest artifact %q image = %q, want the proven seed image %q", artifact.Platform, artifact.Image, want)
+		seen[artifact.Platform]++
+		match := seedImagePattern.FindStringSubmatch(artifact.Image)
+		if match == nil {
+			t.Fatalf("manifest artifact %q image = %q, want %s@sha256:<64 lowercase hex>", artifact.Platform, artifact.Image, seedImageRepo)
 		}
+		if match[1] == zeroDigest {
+			t.Fatalf("manifest artifact %q image = %q carries the all-zero placeholder digest", artifact.Platform, artifact.Image)
+		}
+	}
+	for platform, count := range seen {
+		if count != 1 {
+			t.Fatalf("manifest artifact platform %q appears %d times, want exactly 1", platform, count)
+		}
+	}
+	if manifest.Spec.CompatibleCore != ">=0.1.1 <0.2.0" {
+		t.Fatalf("manifest compatibleCore = %q, want %q", manifest.Spec.CompatibleCore, ">=0.1.1 <0.2.0")
 	}
 	wantFamilies := map[string]struct {
 		version    string

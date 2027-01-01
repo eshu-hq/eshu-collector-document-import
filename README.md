@@ -10,7 +10,7 @@ rule-based and has known limits, listed in
 [internal/ocr/SECRET_RUNS.md](internal/ocr/SECRET_RUNS.md#limits).
 
 It is a standalone pure-Go (`CGO_ENABLED=0`) satellite collector
-(`dev.eshu.collector.document_import`) with no dependency on
+(`dev.eshu.collector.document-import`) with no dependency on
 `github.com/eshu-hq/eshu`, database drivers, or CGO.
 
 ## How it works

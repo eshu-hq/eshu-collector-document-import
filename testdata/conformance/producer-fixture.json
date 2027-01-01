@@ -2,7 +2,7 @@
   "claim": {
     "attempt": 1,
     "collector_kind": "documentation",
-    "component_id": "dev.eshu.collector.document_import",
+    "component_id": "dev.eshu.collector.document-import",
     "config_handle": "config:document-import",
     "deadline": "2026-06-09T16:00:00Z",
     "fencing_token": "fence-1",
