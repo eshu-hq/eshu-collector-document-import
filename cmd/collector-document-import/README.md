@@ -94,8 +94,8 @@ out, with the `EXPECT_*` build args taken from
 
 | Platform | Image digest |
 | --- | --- |
-| `linux/amd64` | `sha256:1f5c4b85319aad295045b5fefe7a22f996716a07bbf387d1160b22d24e00e1d6` |
-| `linux/arm64` | `sha256:027266a23356c9d446ec54a304660326062ee240034e4725113af18a44e21617` |
+| `linux/amd64` | `sha256:5628ec9a04a9915c92b8a97b8255478cc45af8f9da5ae8d91d98d72b1b71352c` |
+| `linux/arm64` | `sha256:4233ec2cb57b98e022913bd24e1dcea30e2ef86c6fe3c89c15b573db1700e3cd` |
 
 The image build copies `manifest.yaml` in, so an image cannot carry its own
 digest. Only the repository file and the copies `collector seed` stamps at
