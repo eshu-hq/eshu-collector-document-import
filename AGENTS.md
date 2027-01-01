@@ -1,7 +1,7 @@
 # eshu-collector-document-import Agent Rules
 
 `eshu-collector-document-import` is the standalone pure-Go (`CGO_ENABLED=0`)
-OCR document-import satellite collector (`dev.eshu.collector.document_import`).
+OCR document-import satellite collector (`dev.eshu.collector.document-import`).
 It owns explicit-artifact image OCR extraction, PII/secret redaction,
 digest-pinned Tesseract execution, satellite seeding (`seed`), and the
 `collector-sdk/v1alpha1` stdio claim adapter (`--sdk-stdio`).

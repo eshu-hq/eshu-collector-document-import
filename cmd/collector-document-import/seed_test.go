@@ -24,12 +24,12 @@ func seedTestManifest(t *testing.T, path string) string {
 	raw := `apiVersion: eshu.dev/v1alpha1
 kind: ComponentPackage
 metadata:
-  id: dev.eshu.collector.document_import
+  id: dev.eshu.collector.document-import
   name: Document import collector test
   publisher: eshu-hq
   version: 0.1.0
 spec:
-  compatibleCore: ">=0.0.5 <0.2.0"
+  compatibleCore: ">=0.1.1 <0.2.0"
   componentType: collector
   collectorKinds:
     - documentation
@@ -185,7 +185,7 @@ func TestSeedRefusesMissingPlatform(t *testing.T) {
 	raw := `apiVersion: eshu.dev/v1alpha1
 kind: ComponentPackage
 metadata:
-  id: dev.eshu.collector.document_import
+  id: dev.eshu.collector.document-import
   name: Document import collector test
   publisher: eshu-hq
   version: 0.1.0
@@ -279,12 +279,12 @@ func seedBuildFrozenManifest(t *testing.T, path string) string {
 	raw := `apiVersion: eshu.dev/v1alpha1
 kind: ComponentPackage
 metadata:
-  id: dev.eshu.collector.document_import
+  id: dev.eshu.collector.document-import
   name: Document import collector (OCR satellite caller)
   publisher: eshu-hq
   version: 0.1.0
 spec:
-  compatibleCore: ">=0.0.5 <0.2.0"
+  compatibleCore: ">=0.1.1 <0.2.0"
   componentType: collector
   collectorKinds:
     - documentation
@@ -331,7 +331,7 @@ func TestSeedStampedManifestPassesHostAdmission(t *testing.T) {
 	t.Parallel()
 
 	const platform = "linux/amd64"
-	const imageRef = provenSeedImageAmd64
+	imageRef := repoManifestImage(t, platform)
 	const staleSibling = "ghcr.io/eshu-hq/eshu-collector-document-import@sha256:c1bf5ce2fd46038d82db5823d76429137d258fe1d276dd98b94917b04d613db4"
 	if staleSibling == imageRef {
 		t.Fatal("stale sibling equals the current pin, want a pre-repin ref")

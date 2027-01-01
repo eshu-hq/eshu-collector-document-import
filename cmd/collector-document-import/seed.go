@@ -21,7 +21,7 @@ import (
 // activation. The seed path stamps a digest-pinned image into the installed
 // manifest copy and refuses to stamp any other component's manifest.
 const (
-	componentID      = "dev.eshu.collector.document_import"
+	componentID      = "dev.eshu.collector.document-import"
 	componentVersion = "0.1.0"
 	// seedImageRepo is the only repository the seed stamp accepts. A
 	// well-formed digest from any other repo is refused: the installed

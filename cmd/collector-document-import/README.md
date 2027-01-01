@@ -101,7 +101,10 @@ The image build copies `manifest.yaml` in, so an image cannot carry its own
 digest. Only the repository file and the copies `collector seed` stamps at
 deploy time carry the authoritative pin. Do not rebuild after the pin fill:
 a rebuild voids the recorded digests. A rebuild re-pins `manifest.yaml` and
-the `provenSeedImage*` constants in `manifest_test.go` in the same commit.
+this table in the same commit; `manifest_test.go` verifies the pin shape
+(this repository's image, a full non-zero `sha256` digest, one entry per
+platform) and asserts that `manifest.yaml` and this table record the exact
+same digest per platform.
 
 ## Dependencies
 
